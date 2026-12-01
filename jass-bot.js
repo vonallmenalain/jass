@@ -205,7 +205,7 @@
     });
     if (sicher.length) {
       const k = maxNach(sicher, (x) => PUNKTE[eff][x] * 2 + farbLaenge(v.hand, farbeVon(x)));
-      return { karte: k, grund: 'Bock spielen: Diese Karte ist die höchste ihrer Farbe, die noch im Spiel ist – der Stich gehört euch.' };
+      return { karte: k, grund: GRUND_BOCK };
     }
     // Sonst klein anspielen, wo der Partner helfen kann.
     const kandidaten = legal.filter((k) => farbeVon(k) !== T);
@@ -233,11 +233,11 @@
     });
     const f = farbeVon(k);
     if (T >= 0 && (v.leer[p] & bit(f)) && !(v.leer[p] & bit(T))) {
-      return { karte: k, grund: 'Dein Partner hat diese Farbe nicht mehr und kann stechen – spiel sie ihm zu.' };
+      return { karte: k, grund: GRUND_PARTNER_STICHT };
     }
     if (f !== T && vomPartner(f)) return { karte: k, grund: GRUND_ZURUECK };
     if (f !== T && istTief(k, eff) && starkIn(f)) return { karte: k, grund: GRUND_ANZEIGEN };
-    return { karte: k, grund: 'Kein sicherer Stich: Spiel eine tiefe Karte aus deiner längsten Farbe aus und schone deine hohen Karten.' };
+    return { karte: k, grund: GRUND_KEIN_SICHERER };
   }
 
   function farbLaenge(hand, f) {
@@ -281,14 +281,14 @@
           return s;
         });
         if (PUNKTE[eff][k] > 0 && zeichen(k) && sehrStarkNach(k, v.hand, eff, v.gespielt)) return { karte: k, grund: GRUND_ASS_SCHMIEREN };
-        if (PUNKTE[eff][k] > 0) return { karte: k, grund: 'Schmieren: Dein Partner macht diesen Stich sicher – gib ihm Punkte mit.' };
-        return { karte: k, grund: 'Dein Partner macht den Stich – du hast keine Punkte zum Schmieren, also gibst du eine tiefe Karte.' };
+        if (PUNKTE[eff][k] > 0) return { karte: k, grund: GRUND_SCHMIEREN };
+        return { karte: k, grund: GRUND_KEINE_PUNKTE };
       }
       const sicherer = gewinner.filter((k) => farbeVon(k) !== T && hoehereDraussen(k, eff, v.gespielt, v.hand) === 0);
       if (sicherer.length && wert >= 10) {
-        return { karte: minNach(sicherer, (k) => PUNKTE[eff][k]), grund: 'Dein Partner liegt vorne, aber nicht sicher – mit deinem Bock sicherst du den Stich ab.' };
+        return { karte: minNach(sicherer, (k) => PUNKTE[eff][k]), grund: GRUND_BOCK_ABSICHERN };
       }
-      return { karte: minNach(pool, (k) => abwurfKosten(k, v, eff)), grund: 'Dein Partner liegt vorne – gib eine tiefe Karte und hoffe, dass der Stich hält.' };
+      return { karte: minNach(pool, (k) => abwurfKosten(k, v, eff)), grund: GRUND_PARTNER_HOFFEN };
     }
 
     if (gewinner.length) {
@@ -297,7 +297,7 @@
       if (letzter) {
         if (nichtTrumpf.length) {
           const k = minNach(nichtTrumpf, (x) => (hoehereDraussen(x, eff, v.gespielt, v.hand) === 0 ? 6 : 0) - PUNKTE[eff][x] * 0.5 + (STAERKE[eff][x] % 100) * 0.2);
-          return { karte: k, grund: 'Du bist der Letzte und kannst den Stich machen – nimm ihn.' };
+          return { karte: k, grund: GRUND_LETZTER_NIMMT };
         }
         const k = minNach(trumpf, (x) => trumpfKosten(x, eff));
         const viele = farbLaenge(v.hand, T) >= 3;
@@ -305,7 +305,7 @@
       } else {
         const boecke = nichtTrumpf.filter((k) => hoehereDraussen(k, eff, v.gespielt, v.hand) === 0);
         if (boecke.length && (wert >= 4 || !gegnerKannStechen(v, eff))) {
-          return { karte: minNach(boecke, (k) => -PUNKTE[eff][k]), grund: 'Mit deinem Bock übernimmst du den Stich – höher geht es in dieser Farbe nicht mehr.' };
+          return { karte: minNach(boecke, (k) => -PUNKTE[eff][k]), grund: GRUND_BOCK_UEBERNEHMEN };
         }
         if (trumpf.length && (wert >= 10 || v.stichNr === 8)) {
           const k = minNach(trumpf, (x) => trumpfKosten(x, eff));
@@ -1573,6 +1573,10 @@
     // Annahmen anhängen; mit der Gegenprobe «ohne Annahmen» (ungewichtete
     // Verteilungen): Hätte ich ohne sie eine andere Karte gespielt?
     const fertig = (res) => {
+      // Der Ansager zieht im ersten Stich keinen Trumpf: Das erklärt den Zug
+      // besser als jede andere Regel (z. B. «Gleichwertige Karten»).
+      const nn = nochNichtZiehen(ansicht, res.karte, runde.geschoben);
+      if (nn) res.grund = nn;
       if (!annahmen || !annahmen.length) return res;
       let darum = null;
       if (kand && kand.length) {
@@ -1750,11 +1754,121 @@
     }
     let grund = mittel.grund;
     if (wahl.karte !== mittel.karte) {
-      grund = info
+      grund = (o.erklaeren !== false && erklaereZug(ansicht, wahl.karte, mittel.karte, runde.geschoben)) || (info
         ? 'Ich habe ' + gerechnet + ' mögliche Kartenverteilungen durchgespielt, die zur Ansage passen: Mit dieser Karte macht ihr im Schnitt am meisten Punkte.'
-        : 'Ich habe ' + gerechnet + ' mögliche Kartenverteilungen durchgespielt: Mit dieser Karte macht ihr im Schnitt am meisten Punkte.';
+        : 'Ich habe ' + gerechnet + ' mögliche Kartenverteilungen durchgespielt: Mit dieser Karte macht ihr im Schnitt am meisten Punkte.');
     }
     return fertig({ karte: wahl.karte, grund, werte });
+  }
+
+  // Der Ansager spielt im ersten Stich keinen Trumpf, obwohl er den Buur hat:
+  // drei Trümpfe und kein Ass in einer anderen Farbe – genau dort, wo Buur
+  // anziehen gemessen schlechter ist (siehe ansagerBuur). Der Satz dazu, oder null.
+  function nochNichtZiehen(v, k, geschoben) {
+    const T = v.code ? MODI[v.code].trumpf : -1;
+    if (T < 0 || v.stich.length || v.stichNr !== 0 || geschoben || v.angesagtVon !== v.sitz || farbeVon(k) === T) return null;
+    const hand = v.hand;
+    if (!hand.includes(T * 9 + WB) || hand.filter((x) => farbeVon(x) === T).length !== 3) return null;
+    if (hand.some((x) => farbeVon(x) !== T && wertVon(x) === WA)) return null;
+    return farbLaenge(hand, farbeVon(k)) === 1 ? GRUND_NOCH_NICHT_ZIEHEN_BLANK : GRUND_NOCH_NICHT_ZIEHEN;
+  }
+
+  // Erklärt einen Zug, den die Rechnung anders wählt als die Faustregel:
+  // ein Satz, der zu dieser Karte und dieser Lage passt – statt «Ich habe …
+  // Kartenverteilungen durchgespielt». Benutzt nur, was der Spieler weiss
+  // (v = ansichtAus). null, wenn kein Satz sicher passt.
+  function erklaereZug(v, k, mittelKarte, geschoben) {
+    const eff = effModus(v.code, v.stichNr);
+    const T = trumpfVon(eff);
+    const f = farbeVon(k);
+    const hand = v.hand;
+    const p = partner(v.sitz);
+    const pk = PUNKTE[eff][k];
+    const legal = erlaubteKarten(hand, v.stich, eff, v.regeln);
+    const bock = (x) => hoehereDraussen(x, eff, v.gespielt, hand) === 0;
+    const leerIn = (s, farbe) => !!(v.leer[s] & bit(farbe));
+    const truempfe = T >= 0 ? hand.filter((x) => farbeVon(x) === T) : [];
+    const truempfeDraussen = T >= 0 ? draussenVonFarbe(T, v.gespielt, hand) : 0;
+    // Kann ein Gegner eine Karte dieser Farbe stechen (er hat sie nicht mehr, wohl aber Trumpf)?
+    const stechGefahr = (farbe) => truempfeDraussen > 0 && [1, 3].some((i) => {
+      const s = (v.sitz + i) % 4;
+      return leerIn(s, farbe) && !leerIn(s, T);
+    });
+    if (!v.stich.length) {
+      const eigenesTeam = v.angesagtVon >= 0 && team(v.angesagtVon) === team(v.sitz);
+      if (T >= 0 && f === T) {
+        const gegnerHaben = truempfeDraussen > 0 && [1, 3].some((i) => !leerIn((v.sitz + i) % 4, T));
+        if (!gegnerHaben) return null;
+        if (!eigenesTeam) return GRUND_TRUMPF_GEGEN;
+        return bock(k) ? GRUND_TRUMPF_ZIEHEN : GRUND_TRUMPF_ANSAGER;
+      }
+      const n = farbLaenge(hand, f);
+      const nn = nochNichtZiehen(v, k, geschoben);
+      if (nn) return nn;
+      if (bock(k)) return stechGefahr(f) ? GRUND_BOCK_RISIKO : GRUND_BOCK;
+      if (T >= 0 && leerIn(p, f) && !leerIn(p, T)) return GRUND_PARTNER_STICHT;
+      if (v.angezeigt && (v.angezeigt[p] & bit(f)) && !leerIn(p, f)) return GRUND_ZURUECK;
+      // Die Faustregel hätte einen sicheren Bock gespielt.
+      if (mittelKarte != null && farbeVon(mittelKarte) !== T && bock(mittelKarte) && !stechGefahr(farbeVon(mittelKarte))) return GRUND_BOECKE_AUFSPAREN;
+      if (truempfe.length) {
+        if (n === 1) return pk >= 10 ? GRUND_BLANKE_ZEHN : GRUND_BLANK;
+        const laengen = [0, 1, 2, 3].filter((x) => x !== T).map((x) => farbLaenge(hand, x)).filter((x) => x > 0);
+        if (n === 2 && n === Math.min(...laengen)) return GRUND_KURZ;
+      }
+      const offen = [];
+      for (let w = 0; w < 9; w++) { const x = f * 9 + w; if (!v.gespielt[x]) offen.push(x); }
+      offen.sort((a, b) => STAERKE[eff][b] - STAERKE[eff][a]);
+      if (istTief(k, eff) && offen.slice(0, 2).some((x) => hand.includes(x))) return GRUND_ANZEIGEN;
+      const tiefste = minNach(hand.filter((x) => farbeVon(x) === f), (x) => STAERKE[eff][x]);
+      const laengste = Math.max(...[0, 1, 2, 3].filter((x) => x !== T).map((x) => farbLaenge(hand, x)));
+      const sichererBock = hand.some((x) => farbeVon(x) !== T && bock(x) && !stechGefahr(farbeVon(x)));
+      if (k === tiefste && n === laengste && !sichererBock) return GRUND_KEIN_SICHERER;
+      return null;
+    }
+    const gi = gewinnerIndex(v.stich, eff);
+    const vorneKarte = v.stich[gi];
+    const partnerVorne = team(v.stichSitze[gi]) === team(v.sitz);
+    const letzter = v.stich.length === 3;
+    const nimmt = schlaegt(k, vorneKarte, eff);
+    const led = farbeVon(v.stich[0]);
+    const bedient = f === led;
+    const wert = stichPunkte(v.stich, eff) + (v.stichNr === 8 ? v.regeln.letzterStich : 0);
+    const verlierer = legal.filter((x) => !schlaegt(x, vorneKarte, eff));
+    const minPunkte = (liste) => Math.min(...liste.map((x) => PUNKTE[eff][x]));
+    if (partnerVorne) {
+      const fV = farbeVon(vorneKarte);
+      const sicher = letzter || (hoehereDraussen(vorneKarte, eff, v.gespielt, hand) === 0 && (fV === T || !gegnerKannStechen(v, eff)));
+      if (!nimmt) {
+        if (pk >= 10) return sicher ? GRUND_SCHMIEREN : GRUND_SCHMIEREN_RISIKO;
+        if (!sicher && pk === minPunkte(verlierer)) return GRUND_PARTNER_HOFFEN;
+        if (sicher && pk === minPunkte(verlierer) && !verlierer.some((x) => PUNKTE[eff][x] >= 10)) return GRUND_KEINE_PUNKTE;
+        if (!bedient && f !== T && truempfe.length && farbLaenge(hand, f) === 1) return GRUND_WEG_BLANK;
+        return null;
+      }
+      if (!verlierer.length) return null;
+      if (sicher) return GRUND_SELBST_AUSSPIELEN;
+      if (f !== T && bock(k)) return GRUND_BOCK_ABSICHERN;
+      return f === T && !bedient ? GRUND_ABSICHERN_TRUMPF : GRUND_ABSICHERN;
+    }
+    if (nimmt) {
+      if (f === T && !bedient) {
+        if (wert >= 10) return letzter ? 'Du bist der Letzte: Mit einem Trumpf holst du dir ' + wert + ' Punkte.' : 'Im Stich liegen ' + wert + ' Punkte – das lohnt sich zu stechen.';
+        return letzter ? GRUND_STECHEN_LETZTER : GRUND_STECHEN_AUSSPIEL;
+      }
+      if (bock(k)) return GRUND_BOCK_UEBERNEHMEN;
+      if (letzter) return GRUND_LETZTER_NIMMT;
+      return GRUND_UEBERNEHMEN_RISIKO;
+    }
+    const partnerKommt = v.stich.length === 1 && (!leerIn(p, led) || (T >= 0 && !leerIn(p, T)));
+    if (pk >= 10 && partnerKommt) return GRUND_VORSCHMIEREN;
+    if (!bedient && f !== T) {
+      if (T >= 0 && legal.some((x) => farbeVon(x) === T && schlaegt(x, vorneKarte, eff))) return GRUND_NICHT_STECHEN;
+      if (truempfe.length && farbLaenge(hand, f) === 1) return GRUND_WEG_BLANK;
+      if (pk === minPunkte(verlierer) && pk < 10) return GRUND_VERWERFEN;
+      return null;
+    }
+    if (bedient && pk === minPunkte(verlierer)) return GRUND_ZUGEBEN;
+    return null;
   }
 
   // Bis zu diesem Unterschied (eigene minus fremde Punkte, also rund die
@@ -1802,6 +1916,35 @@
   const GRUND_SECHSEN_NACH_SCHIEBEN = 'Dein Partner hat nach deinem Schieben Undenufe angesagt – spiel zuerst alle deine Sechsen. So weiss er genau, welche du hast: Kommt keine Sechs, hast du keine.';
   const GRUND_UEBERNEHMEN = 'Du musst deinen Partner übernehmen und machst den Stich selbst – nimm die tiefste Karte, die reicht, und behalte die hohen für später.';
   const GRUND_UEBERNEHMEN_GLEICH = 'Du musst deinen Partner übernehmen und machst den Stich selbst. Deine Karten sind gleichwertig – spiel die höchste zuerst.';
+  const GRUND_BOCK = 'Bock spielen: Diese Karte ist die höchste ihrer Farbe, die noch im Spiel ist – der Stich gehört euch.';
+  const GRUND_PARTNER_STICHT = 'Dein Partner hat diese Farbe nicht mehr und kann stechen – spiel sie ihm zu.';
+  const GRUND_KEIN_SICHERER = 'Kein sicherer Stich: Spiel eine tiefe Karte aus deiner längsten Farbe aus und schone deine hohen Karten.';
+  const GRUND_SCHMIEREN = 'Schmieren: Dein Partner macht diesen Stich sicher – gib ihm Punkte mit.';
+  const GRUND_KEINE_PUNKTE = 'Dein Partner macht den Stich – du hast keine Punkte zum Schmieren, also gibst du eine tiefe Karte.';
+  const GRUND_BOCK_ABSICHERN = 'Dein Partner liegt vorne, aber nicht sicher – mit deinem Bock sicherst du den Stich ab.';
+  const GRUND_PARTNER_HOFFEN = 'Dein Partner liegt vorne – gib eine tiefe Karte und hoffe, dass der Stich hält.';
+  const GRUND_LETZTER_NIMMT = 'Du bist der Letzte und kannst den Stich machen – nimm ihn.';
+  const GRUND_BOCK_UEBERNEHMEN = 'Mit deinem Bock übernimmst du den Stich – höher geht es in dieser Farbe nicht mehr.';
+  // Sätze für erklaereZug: Die Rechnung wählt anders als die Faustregel.
+  const GRUND_TRUMPF_GEGEN = 'Trumpf gegen die Ansager: Spiel einen Trumpf aus – jeder Trumpf, den sie jetzt zugeben müssen, fehlt ihnen später zum Stechen.';
+  const GRUND_TRUMPF_ANSAGER = 'Trumpf ziehen: Ihr habt angesagt – spiel einen Trumpf, damit die Gegner ihre Trümpfe zugeben müssen.';
+  const GRUND_NOCH_NICHT_ZIEHEN = 'Noch nicht Trumpf ziehen: Mit nur drei Trümpfen und ohne Ass in einer anderen Farbe hättest du danach nichts heimzubringen – behalte deine hohen Trümpfe zum Stechen.';
+  const GRUND_NOCH_NICHT_ZIEHEN_BLANK = 'Noch nicht Trumpf ziehen: Mit nur drei Trümpfen und ohne Ass in einer anderen Farbe hättest du danach nichts heimzubringen. Spiel zuerst deine einzige Karte dieser Farbe – danach kannst du sie mit deinen hohen Trümpfen stechen.';
+  const GRUND_BOCK_RISIKO = 'Bock spielen: Diese Karte ist die höchste ihrer Farbe, die noch im Spiel ist. Ein Gegner könnte sie stechen – die Rechnung nimmt das in Kauf.';
+  const GRUND_BOECKE_AUFSPAREN = 'Böcke aufsparen: Deine sicheren Stiche laufen dir nicht davon. Spiel zuerst eine andere Karte – mit den Böcken kommst du später wieder ans Ausspielen.';
+  const GRUND_BLANKE_ZEHN = 'Blanke Zehn: Allein ginge sie später fast sicher verloren. Jetzt kann sie dein Partner mit einer höheren Karte heimholen – und danach kannst du die Farbe stechen.';
+  const GRUND_BLANK = 'Blank spielen: Das ist deine einzige Karte dieser Farbe. Danach hast du sie nicht mehr und kannst stechen.';
+  const GRUND_KURZ = 'Kurz machen: Spiel aus deiner kürzesten Farbe – bald hast du sie nicht mehr und kannst dort stechen.';
+  const GRUND_SCHMIEREN_RISIKO = 'Schmieren auf Risiko: Dein Partner liegt vorne, ganz sicher ist der Stich aber nicht. Die Rechnung sieht ihn trotzdem meist bei euch – gib ihm Punkte mit.';
+  const GRUND_WEG_BLANK = 'Wegwerfen und blank machen: Das ist deine letzte Karte dieser Farbe – danach kannst du sie stechen.';
+  const GRUND_SELBST_AUSSPIELEN = 'Den Stich selbst nehmen: Dein Partner hätte ihn auch – aber so spielst du danach aus.';
+  const GRUND_ABSICHERN = 'Absichern: Dein Partner liegt vorne, aber nicht sicher – mit einer höheren Karte übernimmst du selbst.';
+  const GRUND_STECHEN_AUSSPIEL = 'Stechen: Viel ist nicht im Stich – aber sticht keiner über, spielst du danach aus.';
+  const GRUND_STECHEN_LETZTER = 'Stechen: Viel ist nicht im Stich – aber du bist der Letzte, und danach spielst du aus.';
+  const GRUND_ABSICHERN_TRUMPF = 'Absichern: Dein Partner liegt vorne, aber nicht sicher – mit einem Trumpf übernimmst du den Stich selbst.';
+  const GRUND_UEBERNEHMEN_RISIKO = 'Übernehmen auf Risiko: Mit dieser Karte liegt ihr vorne. Es sind noch höhere draussen – die Rechnung findet, der Versuch lohnt sich.';
+  const GRUND_VORSCHMIEREN = 'Vorschmieren: Dein Partner spielt nach dir und kann den Stich noch machen – gib ihm die Punkte schon jetzt.';
+  const GRUND_NICHT_STECHEN = 'Nicht stechen: Den Trumpf sparst du dir für einen wichtigeren Stich – wirf eine andere Karte weg.';
   const GRUND_VERWERFEN_SCHWACH = 'Wegwerfen: Du hast die Farbe nicht, und die Rechnung sieht kaum einen Unterschied – also eine tiefe Karte aus deiner schwächsten Farbe. So weiss dein Partner, wo du nichts hast.';
 
   // Verwerfen heisst: Die ausgespielte Farbe fehlt, ein Gegner liegt vorne,
@@ -2195,16 +2338,16 @@
     'Trumpf ziehen: Ihr habt angesagt und du hast viele Trümpfe – spiel einen kleinen, damit die hohen herauskommen.',
     'Du hast nur noch Trümpfe – der höchste macht den Stich sicher.',
     'Du hast nur noch Trümpfe – spiel den kleinsten.',
-    'Bock spielen: Diese Karte ist die höchste ihrer Farbe, die noch im Spiel ist – der Stich gehört euch.',
-    'Dein Partner hat diese Farbe nicht mehr und kann stechen – spiel sie ihm zu.',
-    'Kein sicherer Stich: Spiel eine tiefe Karte aus deiner längsten Farbe aus und schone deine hohen Karten.',
-    'Schmieren: Dein Partner macht diesen Stich sicher – gib ihm Punkte mit.',
-    'Dein Partner macht den Stich – du hast keine Punkte zum Schmieren, also gibst du eine tiefe Karte.',
-    'Dein Partner liegt vorne, aber nicht sicher – mit deinem Bock sicherst du den Stich ab.',
-    'Dein Partner liegt vorne – gib eine tiefe Karte und hoffe, dass der Stich hält.',
-    'Du bist der Letzte und kannst den Stich machen – nimm ihn.',
+    GRUND_BOCK,
+    GRUND_PARTNER_STICHT,
+    GRUND_KEIN_SICHERER,
+    GRUND_SCHMIEREN,
+    GRUND_KEINE_PUNKTE,
+    GRUND_BOCK_ABSICHERN,
+    GRUND_PARTNER_HOFFEN,
+    GRUND_LETZTER_NIMMT,
     'Du bist der Letzte: Mit einem Trumpf holst du dir die Punkte im Stich.',
-    'Mit deinem Bock übernimmst du den Stich – höher geht es in dieser Farbe nicht mehr.',
+    GRUND_BOCK_UEBERNEHMEN,
     'Im Stich liegen genug Punkte – das lohnt sich zu stechen.',
     'Im Stich liegen viele Punkte – versuch ihn zu übernehmen.',
     GRUND_ZUGEBEN,
@@ -2234,6 +2377,25 @@
     'Misère: Du musst überstechen – mit der kleinstmöglichen Karte.',
     'Ich habe viele mögliche Kartenverteilungen durchgespielt: Mit dieser Karte macht ihr im Schnitt am meisten Punkte.',
     GRUND_ZUR_ANSAGE,
+    GRUND_TRUMPF_GEGEN,
+    GRUND_TRUMPF_ANSAGER,
+    GRUND_NOCH_NICHT_ZIEHEN,
+    GRUND_NOCH_NICHT_ZIEHEN_BLANK,
+    GRUND_BOCK_RISIKO,
+    GRUND_BOECKE_AUFSPAREN,
+    GRUND_BLANKE_ZEHN,
+    GRUND_BLANK,
+    GRUND_KURZ,
+    GRUND_SCHMIEREN_RISIKO,
+    GRUND_WEG_BLANK,
+    GRUND_SELBST_AUSSPIELEN,
+    GRUND_ABSICHERN,
+    GRUND_STECHEN_AUSSPIEL,
+    GRUND_UEBERNEHMEN_RISIKO,
+    GRUND_VORSCHMIEREN,
+    GRUND_NICHT_STECHEN,
+    GRUND_STECHEN_LETZTER,
+    GRUND_ABSICHERN_TRUMPF,
   ];
   function alleSprechTeile() {
     const s = new Set(GRUENDE.map(sprechform));
@@ -2310,7 +2472,7 @@
   const api = {
     waehleKarte, waehleAnsage, mittelZug, schwerZug, offenBewerten, RECHENTIEFE, rechentiefe, ansichtAus, wissen, welt,
     bewertung, heuristikAnsage, schaetze, faustregel, faustregelTeile, merkmaleTrumpf, merkmaleObe,
-    sprechKarte, sprechGrund, sprechSchnitt, sprechAnsage, alleSprechTeile, sprechform, GRUENDE,
+    sprechKarte, sprechGrund, sprechSchnitt, sprechAnsage, alleSprechTeile, sprechform, GRUENDE, erklaereZug,
     simNeu, simZuEnde, simWert, simAusSpiel, simSpiele, exakt, loese, schaetzungsWelten, gegnerFarben, MERKMALE, zugMerkmale, zugLogWahrscheinlichkeit, ZUG_GEWICHTE, menschGewichte, loeserKnotenZaehler: () => loeserKnoten, GEWICHT, SCHIEBEN_SCHWELLE, verwerfKarte, VERWERF_SCHWELLE,
     ansageWissen, passtZurAnsage, passtZumSchieben, passtZumWissen,
   };
