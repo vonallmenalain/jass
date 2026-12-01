@@ -22,16 +22,18 @@
 // echten Verteilung (Partner ohne Trumpf, 6 Trümpfe bei den Gegnern) war
 // Herz 10 klar besser (Ø 98 gegen 68).
 //
-// Ergebnis (1.12.2026, Tiefe schnell, 4 × 150, Start 0–60000): 600 Ansagen
-// mit Buur, Schwer spielt in 351 schon Trumpf an. In den übrigen 249:
-//   alle                        +1,6 ± 1,3  (108,8 → 110,5)
-//   3 Trümpfe        (124)      +0,7 ± 2,0
-//   4 Trümpfe        (105)      +2,8 ± 1,8
-//   mit Seiten-Ass   (124)      +2,8 ± 1,8
-//   ohne Seiten-Ass  (125)      +0,5 ± 1,9
-//   3 Trümpfe, kein Seiten-Ass  (50)  −1,9 ± 3,4
-// Neutral bis leicht besser – als Konvention übernommen (jass-bot.js,
-// ANSAGER_BUUR).
+// Ergebnis (1.12.2026, Tiefe schnell, je 4 × 150 Ansagen mit Buur):
+// Messung 1 (Start 0–60000): Schwer spielt in 351 von 600 schon Trumpf an,
+// in den übrigen 249 bringt der Buur +1,6 ± 1,3. Gegenprobe (Start
+// 100000–160000): 280 geändert, +3,0 ± 1,4. Aufgeteilt (Messung 1 ·
+// Gegenprobe · zusammen):
+//   3 Trümpfe, Seiten-Ass        +2,4 · +6,8  · +4,6 ± 1,9 (148)
+//   4+ Trümpfe, Seiten-Ass       +4,7 · +11,9 · +8,7 ± 2,3 (79)
+//   4+ Trümpfe, kein Seiten-Ass  +2,1 · +0,8  · +1,4 ± 1,7 (165)
+//   3 Trümpfe, kein Seiten-Ass   −1,9 · −4,2  · −3,2 ± 2,2 (115)
+// Trumpf ziehen lohnt sich, wenn man danach etwas heimbringen kann. Als
+// Konvention übernommen (jass-bot.js, ANSAGER_BUUR): Buur anziehen mit
+// vier Trümpfen oder einem Seiten-Ass – dort zusammen +3,9 ± 1,1 (413).
 const J = require('../jass-engine.js');
 const B = require('../jass-bot.js');
 
@@ -97,4 +99,8 @@ if (JSON_AUS) {
   console.log(zeile('mit Nell', faelle.filter((x) => x.nell)));
   console.log(zeile('mit Nell, 3 Trümpfe', faelle.filter((x) => x.nell && x.trumpf === 3)));
   console.log(zeile('ohne Seiten-Ass', faelle.filter((x) => !x.asse)));
+  console.log(zeile('3 Trümpfe, Seiten-Ass', faelle.filter((x) => x.trumpf === 3 && x.asse)));
+  console.log(zeile('3 Trümpfe, kein S.-Ass', faelle.filter((x) => x.trumpf === 3 && !x.asse)));
+  console.log(zeile('4+ Trümpfe, Seiten-Ass', faelle.filter((x) => x.trumpf >= 4 && x.asse)));
+  console.log(zeile('4+ Trümpfe, kein S.-Ass', faelle.filter((x) => x.trumpf >= 4 && !x.asse)));
 }

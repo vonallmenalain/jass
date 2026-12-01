@@ -1205,14 +1205,21 @@
   // Buur anziehen: Wer selbst Trumpf angesagt hat (nicht nach dem Schieben)
   // und im ersten Stich ausspielt, spielt mit dem Buur an – ausser die
   // Rechnung spielt ohnehin einen Trumpf an (beste = ihre beste Karte).
-  // Gemessen (werkzeuge/ansager-buur.js): neutral bis leicht besser.
+  // Nur mit mindestens vier Trümpfen oder einem Ass in einer anderen Farbe:
+  // Trumpf ziehen lohnt sich, wenn man danach etwas heimbringen kann. Mit
+  // drei Trümpfen und keinem Seiten-Ass bleiben Buur und Nell besser zum
+  // Stechen. Gemessen: werkzeuge/ansager-buur.js.
   function ansagerBuur(spiel, sitz, legal, beste) {
     const r = spiel.runde;
     if (r.stichNr !== 0 || r.stich.length || r.geschoben || r.angesagtVon !== sitz) return null;
     const T = MODI[r.code].trumpf;
     if (T < 0 || farbeVon(beste) === T) return null;
     const buur = T * 9 + WB;
-    return legal.includes(buur) ? buur : null;
+    if (!legal.includes(buur)) return null;
+    const hand = r.haende[sitz];
+    const truempfe = hand.filter((k) => farbeVon(k) === T).length;
+    const seitenAss = hand.some((k) => farbeVon(k) !== T && wertVon(k) === WA);
+    return truempfe >= 4 || seitenAss ? buur : null;
   }
 
   // Trumpf ziehen: Das ansagende Team ist am Ausspiel, hält den höchsten
@@ -1767,9 +1774,11 @@
   const TRUMPF_WEITER_DRAUSSEN = 9;
   const TRUMPF_WEITER_NUR_GESCHOBEN = true;
   // Buur anziehen (werkzeuge/ansager-buur.js): Der Ansager spielt im ersten
-  // Stich den Buur, wenn die Rechnung keinen Trumpf anspielen würde. In den
-  // 249 von 600 Spielen, in denen das etwas ändert, +1,6 ± 1,3 Punkte –
-  // neutral bis leicht besser, als Konvention übernommen.
+  // Stich den Buur, wenn die Rechnung keinen Trumpf anspielen würde und er
+  // vier Trümpfe oder ein Seiten-Ass hat. Gemessen an 1200 Ansagen mit Buur
+  // (zwei unabhängige Läufe): in den 413 geänderten Spielen +3,9 ± 1,1
+  // Punkte; mit drei Trümpfen und ohne Seiten-Ass −3,2 ± 2,2 – darum dort
+  // nicht.
   const ANSAGER_BUUR = true;
   // Gegnerfarbe meiden. Gemessen (werkzeuge/staerke-duell.js 600
   // "tiefe:schnell,gegnerFarbe:true" "tiefe:schnell,gegnerFarbe:false"):
