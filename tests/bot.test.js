@@ -445,6 +445,34 @@ test('Ausspiel des Schiebers: im ersten Stich der höchste Trumpf – der Partne
   assert.equal(B.schwerZug(sp2, 2, Object.assign({ rng: J.zufall(2) }, B.rechentiefe('schnell'))).karte, 32, 'Ecke Bauer');
 });
 
+test('Der Ansager zieht im ersten Stich mit dem Buur an – mit Seiten-Ass oder vier Trümpfen', () => {
+  // Aus einer Partie: Ben sagt Schaufel an (Buur, Nell, König; Herz 10
+  // blank, kein Seiten-Ass). Mit drei Trümpfen und ohne Seiten-Ass gilt die
+  // Regel nicht – die Rechnung entscheidet.
+  const regeln = J.regelnMitStandard({ modi: { T: true, OBE: true, UNE: true, SLO: false, SLU: false, MIS: false }, weisen: false, stoeck: false, matchBonus: false, multiplikatoren: false });
+  const haende = [[12, 11, 20, 22, 10, 30, 35, 28, 19], [8, 0, 24, 2, 9, 23, 26, 27, 17], [13, 7, 3, 25, 32, 29, 5, 18, 33], [21, 4, 34, 14, 16, 6, 1, 31, 15]];
+  const zug = (h, regelnX, ansagerBuur, schieben) => {
+    const s = J.neuesSpiel(regelnX, { haende: h.map((x) => x.slice()), ersterAnsager: schieben ? 0 : 2 });
+    if (schieben) J.schieben(s);
+    J.ansagen(s, 'T0');
+    assert.equal(s.runde.amZug, 2);
+    const o = { rng: J.zufall(2) };
+    if (ansagerBuur === false) o.ansagerBuur = false;
+    return B.schwerZug(s, 2, Object.assign(o, B.rechentiefe('schnell')));
+  };
+  assert.equal(zug(haende, regeln).karte, zug(haende, regeln, false).karte, 'ohne Seiten-Ass: wie ohne Regel');
+  // Ben bekommt das Ecke Ass (gegen die Ecke Acht): jetzt der Buur.
+  const mitAss = haende.map((h) => h.map((k) => (k === 29 ? 35 : k === 35 ? 29 : k)));
+  assert.notEqual(J.farbeVon(zug(mitAss, regeln, false).karte), 0, 'ohne Regel kein Trumpf');
+  const z = zug(mitAss, regeln);
+  assert.equal(z.karte, 5, 'Schaufel Bauer');
+  assert.match(z.grund, /höchsten Trumpf/);
+  // Nach dem Schieben gilt die Regel nicht – auch nicht, wenn der Ansager
+  // ausspielt (Regel «ausspiel: ansager»).
+  const regelnA = Object.assign({}, regeln, { ausspiel: 'ansager' });
+  assert.equal(zug(mitAss, regelnA, true, true).karte, zug(mitAss, regelnA, false, true).karte);
+});
+
 test('Ausspiel des Schiebers bei Obenabe: zuerst alle Asse – kommt keins, hat er keins', () => {
   const regeln = J.regelnMitStandard();
   // Vorhand (0) schiebt, Partner (2) sagt Obenabe. 0 hat Schaufel- und Herz-Ass.

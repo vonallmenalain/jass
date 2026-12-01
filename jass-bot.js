@@ -1202,6 +1202,26 @@
     return { karte: k, grund: r.code === 'UNE' ? GRUND_SECHSEN_NACH_SCHIEBEN : GRUND_ASSE_NACH_SCHIEBEN };
   }
 
+  // Buur anziehen: Wer selbst Trumpf angesagt hat (nicht nach dem Schieben)
+  // und im ersten Stich ausspielt, spielt mit dem Buur an – ausser die
+  // Rechnung spielt ohnehin einen Trumpf an (beste = ihre beste Karte).
+  // Nur mit mindestens vier Trümpfen oder einem Ass in einer anderen Farbe:
+  // Trumpf ziehen lohnt sich, wenn man danach etwas heimbringen kann. Mit
+  // drei Trümpfen und keinem Seiten-Ass bleiben Buur und Nell besser zum
+  // Stechen. Gemessen: werkzeuge/ansager-buur.js.
+  function ansagerBuur(spiel, sitz, legal, beste) {
+    const r = spiel.runde;
+    if (r.stichNr !== 0 || r.stich.length || r.geschoben || r.angesagtVon !== sitz) return null;
+    const T = MODI[r.code].trumpf;
+    if (T < 0 || farbeVon(beste) === T) return null;
+    const buur = T * 9 + WB;
+    if (!legal.includes(buur)) return null;
+    const hand = r.haende[sitz];
+    const truempfe = hand.filter((k) => farbeVon(k) === T).length;
+    const seitenAss = hand.some((k) => farbeVon(k) !== T && wertVon(k) === WA);
+    return truempfe >= 4 || seitenAss ? buur : null;
+  }
+
   // Trumpf ziehen: Das ansagende Team ist am Ausspiel, hält den höchsten
   // Trumpf, der noch im Spiel ist, und ein Gegner kann noch Trumpf haben –
   // dann diesen Trumpf spielen. Draussen dürfen höchstens maxDraussen Trümpfe
@@ -1626,6 +1646,11 @@
         return fertig({ karte: k, grund: GRUND_TRUMPF_NACH_SCHIEBEN, werte });
       }
     }
+    // Der Ansager zieht mit dem Buur an (siehe ansagerBuur).
+    if (o.ansagerBuur != null ? o.ansagerBuur : ANSAGER_BUUR) {
+      const k = ansagerBuur(spiel, sitz, legal, werte[0].karte);
+      if (k != null) return fertig({ karte: k, grund: GRUND_TRUMPF_ZIEHEN, werte });
+    }
     // König (Sieben) verlangen – Ausspiel und Antwort im ersten Stich.
     // Gemessen (werkzeuge/koenig-verlangen.js, 600 Spiele): neutral, +0,6 ±
     // 1,7 in den 111 geänderten – als Konvention übernommen.
@@ -1748,6 +1773,13 @@
   // Spielen), ohne den höchsten Trumpf und ohne Schwelle klar schlechter.
   const TRUMPF_WEITER_DRAUSSEN = 9;
   const TRUMPF_WEITER_NUR_GESCHOBEN = true;
+  // Buur anziehen (werkzeuge/ansager-buur.js): Der Ansager spielt im ersten
+  // Stich den Buur, wenn die Rechnung keinen Trumpf anspielen würde und er
+  // vier Trümpfe oder ein Seiten-Ass hat. Gemessen an 1200 Ansagen mit Buur
+  // (zwei unabhängige Läufe): in den 413 geänderten Spielen +3,9 ± 1,1
+  // Punkte; mit drei Trümpfen und ohne Seiten-Ass −3,2 ± 2,2 – darum dort
+  // nicht.
+  const ANSAGER_BUUR = true;
   // Gegnerfarbe meiden. Gemessen (werkzeuge/staerke-duell.js 600
   // "tiefe:schnell,gegnerFarbe:true" "tiefe:schnell,gegnerFarbe:false"):
   // +0,02 ± 0,14 Punkte pro Spiel – neutral, als Konvention übernommen.
