@@ -6,13 +6,32 @@
 // Nimmt Verteilungen, in denen Vorhand selbst eine Farbe als Trumpf ansagt
 // (Ansage wie in der App, ohne Schieben) und den Buur hat. Jede Verteilung
 // wird zweimal gespielt, alle vier Plätze Schwer, gleicher Zufall:
-//   frei      der erste Ausspiel, wie Schwer ihn heute wählt
+//   frei      der erste Ausspiel, wie Schwer ihn ohne die Regel wählt
+//             (ansagerBuur: false)
 //   buur      der erste Ausspiel ist der Buur
 // Verglichen werden nur Verteilungen, in denen Schwer frei keinen Trumpf
 // anspielt. Ausgabe: Ø Punkte des ansagenden Teams, Unterschied ± Fehler,
 // aufgeteilt nach Anzahl Trümpfe und ob der Nell dabei ist.
 // Mehrere Prozesse mit verschiedenem [start] laufen lassen und zusammenzählen
 // (--json gibt die Einzelwerte aus).
+//
+// Anlass: Partie pmx4t6w094jov, Runde 3 – Ben sagt Schaufel an (Buur, Nell,
+// König, kein Seiten-Ass) und spielt die blanke Herz 10 an. Dort: Die
+// Rechnung sah Herz 10 rund 9 Punkte vorne; zu Ende gespielt (200 Welten,
+// werkzeuge/stelle-nachrechnen.js) Buur +0,7 ± 1,4 – gleich gut. Auf der
+// echten Verteilung (Partner ohne Trumpf, 6 Trümpfe bei den Gegnern) war
+// Herz 10 klar besser (Ø 98 gegen 68).
+//
+// Ergebnis (1.12.2026, Tiefe schnell, 4 × 150, Start 0–60000): 600 Ansagen
+// mit Buur, Schwer spielt in 351 schon Trumpf an. In den übrigen 249:
+//   alle                        +1,6 ± 1,3  (108,8 → 110,5)
+//   3 Trümpfe        (124)      +0,7 ± 2,0
+//   4 Trümpfe        (105)      +2,8 ± 1,8
+//   mit Seiten-Ass   (124)      +2,8 ± 1,8
+//   ohne Seiten-Ass  (125)      +0,5 ± 1,9
+//   3 Trümpfe, kein Seiten-Ass  (50)  −1,9 ± 3,4
+// Neutral bis leicht besser – als Konvention übernommen (jass-bot.js,
+// ANSAGER_BUUR).
 const J = require('../jass-engine.js');
 const B = require('../jass-bot.js');
 
@@ -50,7 +69,7 @@ for (let i = START; passend < N && i < START + N * 60; i++) {
   if (!hand.includes(buur)) continue;
   passend++;
   const A = neu(); J.ansagen(A, a0.code);
-  const ersteFrei = B.schwerZug(A, 0, Object.assign({ rng: J.zufall(i * 3 + 1) }, B.rechentiefe(tiefe))).karte;
+  const ersteFrei = B.schwerZug(A, 0, Object.assign({ rng: J.zufall(i * 3 + 1), ansagerBuur: false }, B.rechentiefe(tiefe))).karte;
   if (J.farbeVon(ersteFrei) === T) { freiTrumpf++; continue; }
   const pFrei = spieleZuEnde(A, i * 3 + 2, ersteFrei)[0];
   const Bs = neu(); J.ansagen(Bs, a0.code);
