@@ -473,6 +473,47 @@ test('Der Ansager zieht im ersten Stich mit dem Buur an – mit Seiten-Ass oder 
   assert.equal(zug(mitAss, regelnA, true, true).karte, zug(mitAss, regelnA, false, true).karte);
 });
 
+test('Begründung: Der Ansager zieht noch keinen Trumpf (drei Trümpfe, kein Seiten-Ass)', () => {
+  // Bens Stelle aus der Partie: Welche Karte er auch spielt, die Begründung
+  // sagt, warum er nicht mit dem Buur anzieht.
+  const regeln = J.regelnMitStandard({ weisen: false, stoeck: false, matchBonus: false, multiplikatoren: false });
+  const haende = [[12, 11, 20, 22, 10, 30, 35, 28, 19], [8, 0, 24, 2, 9, 23, 26, 27, 17], [13, 7, 3, 25, 32, 29, 5, 18, 33], [21, 4, 34, 14, 16, 6, 1, 31, 15]];
+  for (const seed of [1, 2]) {
+    const s = J.neuesSpiel(regeln, { haende: haende.map((h) => h.slice()), ersterAnsager: 2 });
+    J.ansagen(s, 'T0');
+    const z = B.schwerZug(s, 2, Object.assign({ rng: J.zufall(seed) }, B.rechentiefe('schnell')));
+    assert.notEqual(J.farbeVon(z.karte), 0);
+    assert.match(z.grund, /^Noch nicht Trumpf ziehen: Mit nur drei Trümpfen/);
+  }
+  const v = { sitz: 2, hand: haende[2], stich: [], stichSitze: [], stichNr: 0, code: 'T0', regeln, gespielt: new Uint8Array(36), leer: [0, 0, 0, 0], angesagtVon: 2, angezeigt: [0, 0, 0, 0] };
+  assert.match(B.erklaereZug(v, 13, 33, false), /Spiel zuerst deine einzige Karte dieser Farbe/, 'blanke Herz 10');
+  assert.match(B.erklaereZug(v, 13, 33, true), /^Blanke Zehn:/, 'nach dem Schieben nicht «noch nicht ziehen»');
+});
+
+test('Begründung: spezifische Sätze statt «durchgespielt»', () => {
+  const regeln = J.regelnMitStandard();
+  const k = J.karte;
+  const S = 0, H = 1, K = 2, E = 3;
+  const ansicht = (hand, stich, stichSitze, stichNr) => ({ sitz: 0, hand, stich, stichSitze, stichNr, code: 'T0', regeln, gespielt: new Uint8Array(36), leer: [0, 0, 0, 0], angesagtVon: 1, angezeigt: [0, 0, 0, 0] });
+  const hand = [k(S, J.WB), k(S, J.W9), k(H, J.W7), k(K, J.W6), k(K, J.W8), k(K, J.W10), k(E, J.W6), k(E, J.W7), k(E, J.W9)];
+  // Ausspiel: die einzige Herz-Karte, mit Trümpfen in der Hand
+  assert.match(B.erklaereZug(ansicht(hand, [], [], 2), k(H, J.W7), k(K, J.W6)), /^Blank spielen:/);
+  // Gegner spielt Kreuz König aus, Partner kommt noch: die Kreuz Zehn vorschmieren
+  assert.match(B.erklaereZug(ansicht(hand, [k(K, J.WK)], [3], 2), k(K, J.W10), k(K, J.W6)), /^Vorschmieren:/);
+  // Gegner spielt Herz Ass aus, ich habe kein Herz mehr, könnte stechen – werfe aber weg
+  const ohneHerz = hand.filter((x) => J.farbeVon(x) !== H).concat(k(E, J.W8));
+  assert.match(B.erklaereZug(ansicht(ohneHerz, [k(H, J.WA)], [3], 2), k(K, J.W6), k(K, J.W8)), /^Nicht stechen:/);
+  // Als Letzter mit einem Trumpf stechen, obwohl wenig im Stich liegt
+  assert.match(B.erklaereZug(ansicht(ohneHerz, [k(H, J.W6), k(H, J.W7), k(H, J.W8)], [1, 2, 3], 2), k(S, J.W9), k(K, J.W6)), /du bist der Letzte, und danach spielst du aus/);
+  // Jeder Satz, den erklaereZug liefert, ist vertonbar und hat eine Ich-Form
+  const V = require('../jass-verlauf.js');
+  const alle = new Set(B.alleSprechTeile());
+  for (const g of [B.erklaereZug(ansicht(hand, [], [], 2), k(H, J.W7), k(K, J.W6)), B.erklaereZug(ansicht(hand, [k(K, J.WK)], [3], 2), k(K, J.W10), k(K, J.W6))]) {
+    assert.ok(alle.has(B.sprechGrund(g)), g);
+    assert.notEqual(V.ichForm(g), g);
+  }
+});
+
 test('Ausspiel des Schiebers bei Obenabe: zuerst alle Asse – kommt keins, hat er keins', () => {
   const regeln = J.regelnMitStandard();
   // Vorhand (0) schiebt, Partner (2) sagt Obenabe. 0 hat Schaufel- und Herz-Ass.
