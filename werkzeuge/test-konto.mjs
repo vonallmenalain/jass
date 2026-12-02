@@ -132,10 +132,7 @@ await a.click('#hand [data-weg="21"]');
 await a.click('#pruefAndere');
 await a.click('[data-ersatz="22"]');
 await a.waitForSelector('#hand [data-weg="22"]');
-// «Alle Karten stimmen»: die übrigen sieben gelten als bestätigt
-await a.click('#alleStimmen');
-await a.waitForSelector('#alleStimmen:disabled');
-assert.equal(await a.$$eval('#hand button.bestaetigt', (l) => l.length), 9, 'alle neun mit Häkchen');
+assert.equal(await a.$('#alleStimmen'), null, '«Alle Karten stimmen» gibt es nur im Trainer');
 // Das Auge blendet die Zuordnung im Foto aus und wieder ein
 await a.click('#fotoAuge');
 assert.equal(await a.getAttribute('#fotoAuge', 'aria-pressed'), 'false');
@@ -144,14 +141,14 @@ let fotoId = null;
 await warteBis(async () => {
   const l = (await lies(`fotoLabels/${uidA}`)) || {};
   const [id, t] = Object.entries(l)[0] || [];
-  if (!t || JSON.parse(t).status !== 'angepasst' || !JSON.parse(t).geprueft) return false;
+  if (!t || JSON.parse(t).status !== 'angepasst') return false;
   fotoId = id;
   return true;
 }, 'Angaben zum Foto');
 const fotoLabel = JSON.parse(await lies(`fotoLabels/${uidA}/${fotoId}`));
 assert.deepEqual(fotoLabel.ersetzt, [[21, 22]]);
-assert.deepEqual(fotoLabel.bestaetigt, [0, 1, 2, 9, 10, 11, 19, 20]);
-assert.equal(fotoLabel.geprueft, true);
+assert.deepEqual(fotoLabel.bestaetigt, [0]);
+assert.equal(fotoLabel.geprueft, false);
 assert.ok(String((await lies(`fotos/${uidA}/${fotoId}`)).bild).startsWith('data:image/jpeg;base64,'), 'Foto als JPEG oben');
 console.log('Helfer: Foto und Korrekturen im Hintergrund gespeichert');
 await a.screenshot({ path: path.join(BILDER, '3-konto-angemeldet.png'), fullPage: true });
@@ -225,13 +222,60 @@ await a.waitForSelector('[data-ansicht="fotos"]');
 await a.click('[data-ansicht="fotos"]');
 await a.click('[data-foto-filter="angepasst"]');
 await a.waitForSelector('.foto-eintrag');
-assert.match(await a.textContent(".foto-eintrag"), /alle geprüft.*ersetzt: ♣9 → ♣10/);
+assert.match(await a.textContent(".foto-eintrag"), /ersetzt: ♣9 → ♣10/);
 await a.click('.foto-eintrag');
 await a.waitForSelector('.foto-eintrag canvas', { timeout: 30000 });
 await a.click('.foto-eintrag .foto-auge');
 assert.match(await a.textContent('.foto-eintrag .foto-auge'), /Zuordnung ein/);
 await a.screenshot({ path: path.join(BILDER, '9-admin-fotos.png'), fullPage: true });
 console.log('Admin sieht das Foto mit der Korrektur');
+
+// Trumpf-Helfer-Trainer (nur Admin): Ausschnitt, Vorschlag, Ort von Hand, speichern
+await a.goto(BASIS + 'helfer-trainer.html');
+await a.waitForSelector('#kamera', { state: 'attached', timeout: 30000 });
+await a.evaluate(() => {
+  window.JassErkennung.vorladen = () => Promise.resolve(true);
+  // Herz Bauer doppelt erkannt (Bauer und König an derselben Stelle), Ecke 7 erst auf Platz 10
+  window.JassErkennung.erkenne = async () => ({
+    karten: [0, 1, 2, 9, 10, 14, 15, 19, 20, 28].map((karte, i) => ({ karte, wert: i === 6 ? 0.3 : 0.95, x: i === 6 ? 0.52 : 0.08 + i * 0.09, y: 0.5 })),
+    alle: new Array(36).fill(0.1),
+  });
+});
+await a.setInputFiles('#kamera', { name: 'hand.png', mimeType: 'image/png', buffer: PNG });
+await a.waitForSelector('#hand [data-karte]');
+await a.click('#hand [data-karte="15"]');
+await a.waitForSelector('#detail canvas#ausschnitt');
+await a.click('#dAndere');
+await a.click('[data-vorschlag="28"]');
+await a.waitForSelector('#hand [data-karte="28"]');
+// eine Karte: Ort von Hand ins Foto tippen
+await a.click('#hand [data-karte="0"]');
+await a.click('#dOrt');
+await a.waitForSelector('#ortHinweis:not([hidden])');
+const foto = await a.$('#foto');
+const box = await foto.boundingBox();
+await a.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.75);
+await a.waitForSelector('#hand button.ort[data-karte="0"]');
+await a.click('#alleKorrekt');
+await a.click('#speichern');
+await a.waitForSelector('#zaehler .ok-text', { timeout: 30000 });
+let trainingsLabel = null;
+await warteBis(async () => {
+  const l = (await lies(`fotoLabels/${uidA}`)) || {};
+  trainingsLabel = Object.values(l).map((t) => JSON.parse(t)).find((x) => x.quelle === 'training') || null;
+  return !!trainingsLabel;
+}, 'Trainingsfoto gespeichert');
+assert.deepEqual(trainingsLabel.ersetzt, [[15, 28]]);
+assert.equal(trainingsLabel.geprueft, true);
+assert.deepEqual(trainingsLabel.orte.map((o) => o[0]).sort((x, y) => x - y), [0, 28], 'Ort von Hand und vom Vorschlag');
+assert.ok(Math.abs(trainingsLabel.orte.find((o) => o[0] === 0)[1] - 0.25) < 0.02);
+await a.goto(BASIS + 'admin.html');
+await a.waitForSelector('[data-ansicht="fotos"]');
+await a.click('[data-ansicht="fotos"]');
+await a.click('[data-foto-filter="training"]');
+await a.waitForSelector('.foto-eintrag');
+assert.match(await a.textContent('.foto-eintrag'), /Training.*2 Orte von Hand/);
+console.log('Trumpf-Helfer-Trainer: korrigiert, Orte gesetzt, gespeichert');
 
 // --- B meldet sich ab: wieder anonym, nichts doppelt hochladen
 await b.goto(BASIS + 'konto.html');
