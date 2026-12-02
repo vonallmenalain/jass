@@ -191,7 +191,7 @@
           const r0 = p.runden[0];
           const was = trainer
             ? `<span class="marke">${vomHelfer(p) ? '🃏 Helfer' : vonQuick(p) ? '⚡ Quick Trumpf' : '🎯 Trainer'}</span>` + (r0 && r0.code && J.MODI[r0.code] ? esc(J.MODI[r0.code].lang) + ' · ' : '') + (p.trainer && p.trainer.wahl ? 'deine Wahl ' + esc(modusName(p.trainer.wahl)) : 'eine Runde')
-            : `${esc(teamName(p, 0))} gegen ${esc(teamName(p, 1))} · ${p.runden.length} ${p.runden.length === 1 ? 'Runde' : 'Runden'}`;
+            : `${p.online ? '<span class="marke">🌐 Online</span>' : ''}${esc(teamName(p, 0))} gegen ${esc(teamName(p, 1))} · ${p.runden.length} ${p.runden.length === 1 ? 'Runde' : 'Runden'}`;
           return `<button class="btn-ghost partie-zeile" type="button" data-id="${esc(p.id)}">
             <span class="oben"><span>${esc(datum(p.start))}</span><span>${esc(stand)}</span></span>
             <span class="unten">${was}${n ? ' · 🚩 ' + n : ''}</span>
@@ -319,7 +319,7 @@
       $('ansicht').hidden = false;
       zeigeAuswahl();
       $('titel').textContent = datum(p.start);
-      $('eyebrow').textContent = p.optimiertVon ? 'Optimiert' : V.quelleVon(p) === 'trainer' ? (vomHelfer(p) ? 'Trumpf-Helfer' : vonQuick(p) ? 'Quick Trumpf' : 'Trumpf-Trainer') : 'Gegen Computer';
+      $('eyebrow').textContent = p.optimiertVon ? 'Optimiert' : p.online ? 'Online' : V.quelleVon(p) === 'trainer' ? (vomHelfer(p) ? 'Trumpf-Helfer' : vonQuick(p) ? 'Quick Trumpf' : 'Trumpf-Trainer') : 'Gegen Computer';
       zeichneAnsicht();
       window.scrollTo(0, 0);
     }
@@ -331,8 +331,8 @@
         <div class="reihe" style="justify-content:space-between">
           <span><b>${esc(teamName(p, 0))}</b> ${p.ende ? p.summe[0] + ' : ' + p.summe[1] : '(läuft)'} <b>${esc(teamName(p, 1))}</b></span>
         </div>
-        ${p.optimiertVon ? `<p class="muted klein">Der Computer auf allen Plätzen – dieselben Karten, dieselbe Ansage. Dieser Durchgang: <b>${p.summe[0]}</b> Punkte${p.optimiertAnzahl > 1 ? ` (Schnitt aus ${p.optimiertAnzahl}: ${p.optimiertSchnitt}, ${p.optimiertMin}–${p.optimiertMax})` : ''}.</p>` : ''}
-        <p class="muted klein">${esc(E.zusammenfassung(J.regelnMitStandard(p.regeln)))} · Rechentiefe ${esc(p.rechnen || 'normal')}${p.welten ? ' (' + Number(p.welten) + ' Verteilungen pro Zug)' : ''} · ${p.spieler.map((x) => esc(x.name) + ' ' + (STUFE[x.typ] || '')).join(', ')}</p>
+        ${p.optimiertVon ? `<p class="muted klein">Der Computer auf allen Plätzen – dieselben Karten, dieselbe Ansage. Dieser Durchgang: <b>${p.summe[(p.ich || 0) % 2]}</b> Punkte${p.optimiertAnzahl > 1 ? ` (Schnitt aus ${p.optimiertAnzahl}: ${p.optimiertSchnitt}, ${p.optimiertMin}–${p.optimiertMax})` : ''}.</p>` : ''}
+        <p class="muted klein">${esc(E.zusammenfassung(J.regelnMitStandard(p.regeln)))} · ${p.online && !p.optimiertVon ? '🌐 Online' + (p.online.code ? ' am Tisch ' + esc(p.online.code) : '') : `Rechentiefe ${esc(p.rechnen || 'normal')}${p.welten ? ' (' + Number(p.welten) + ' Verteilungen pro Zug)' : ''}`} · ${p.spieler.map((x) => esc(x.name) + ' ' + (STUFE[x.typ] || '')).join(', ')}</p>
         <div class="reihe">
           <button class="btn btn-klein" type="button" id="herunterladen">⬇︎ Als Datei</button>
           ${navigator.share ? '<button class="btn-ghost btn-klein" type="button" id="teilen">Teilen</button>' : ''}
@@ -412,7 +412,7 @@
         const menschen = p.spieler.filter((x) => x.typ === 'mensch').length;
         const knoepfe = eigene.map((z) => {
           const a = analysen.get(analyseSchluessel(p, r, z));
-          const text = menschen > 1 ? `💡 Zug von ${name(z.s)} analysieren` : '💡 Meinen Zug analysieren';
+          const text = menschen > 1 && z.s !== (p.ich || 0) ? `💡 Zug von ${name(z.s)} analysieren` : '💡 Meinen Zug analysieren';
           return `<button class="btn-ghost btn-klein" type="button" data-analysieren="${i}" data-sitz="${z.s}" ${a ? 'hidden' : ''}>${text}</button>`;
         }).join('');
         const offen = markiert.length || eigene.some((z) => analysen.has(analyseSchluessel(p, r, z)));
@@ -473,24 +473,27 @@
     const optimierbar = (p, r) => V.quelleVon(p) === 'spiel' && !p.optimiertVon && !!r.abrechnung
       && (r.ansagen || []).some((a) => a.wahl !== 'SCHIEBEN') && (r.zuege || []).length === 36;
     const optimierenLaeuft = new Map();   // «id|nr» → Anteil 0..1
+    // Das eigene Team: 0 gegen den Computer, online je nach Platz (p.ich).
+    const ichTeam = (p) => (p.ich || 0) % 2;
     const optimierenTiefe = (p) => (p.rechnen && B.rechentiefe(p.rechnen) ? p.rechnen : 'maximal');
     const vergleichSatz = (d) => (d >= 5 ? `Der Computer holt mit genau diesen Karten im Schnitt ${d} Punkte mehr.`
       : d <= -5 ? `${-d} Punkte mehr als der Computer im Schnitt mit genau diesen Karten.`
         : 'So gut wie der Computer mit genau diesen Karten.');
 
     function rundeOptimiertHtml(p, r) {
-      const gespielt = r.abrechnung.total[0];
+      const t = ichTeam(p);
+      const gespielt = r.abrechnung.total[t];
       const o = (p.optimiertRunden || {})[r.nr];
       const lauf = optimierenLaeuft.get(p.id + '|' + r.nr);
       let feld;
       if (o) {
-        feld = `<button type="button" class="optimiert" data-optimiert-runde="${r.nr}" aria-label="So spielt der Computer"><span>Optimiert ›</span><b>${o.punkte[0]}</b>${o.laeufe && o.laeufe.length > 1 ? `<small>${o.min}–${o.max}</small>` : ''}</button>`;
+        feld = `<button type="button" class="optimiert" data-optimiert-runde="${r.nr}" aria-label="So spielt der Computer"><span>Optimiert ›</span><b>${o.punkte[t]}</b>${o.laeufe && o.laeufe.length > 1 ? `<small>${o.minMax ? o.minMax[t][0] + '–' + o.minMax[t][1] : o.min + '–' + o.max}</small>` : ''}</button>`;
       } else if (lauf != null) {
         feld = `<div class="optimiert"><span>Optimiert</span><b class="rechnet">…</b><i class="fortschritt"><i style="width:${Math.round(100 * lauf)}%"></i></i></div>`;
       } else {
         feld = `<div class="optimiert"><span>Optimiert</span><button class="btn btn-klein" type="button" data-optimieren-runde="${r.nr}">Optimieren</button></div>`;
       }
-      const satz = o ? vergleichSatz(o.punkte[0] - gespielt)
+      const satz = o ? vergleichSatz(o.punkte[t] - gespielt)
         : lauf != null ? `Der Computer spielt deine Runde ${O.DURCHGAENGE}-mal durch (Rechentiefe ${esc(optimierenTiefe(p))}) – das dauert ein paar Minuten.` : '';
       return `<div class="drei-werte zwei-werte"><div><span>Gespielt</span><b>${gespielt}</b></div>${feld}</div>${satz ? `<p class="muted klein">${satz}</p>` : ''}`;
     }
@@ -501,8 +504,9 @@
       const fertig = runden.filter((r) => (p.optimiertRunden || {})[r.nr]);
       const laeuft = runden.some((r) => optimierenLaeuft.has(p.id + '|' + r.nr));
       if (fertig.length === runden.length) {
-        const gespielt = runden.reduce((a, r) => a + r.abrechnung.total[0], 0);
-        const opt = runden.reduce((a, r) => a + p.optimiertRunden[r.nr].punkte[0], 0);
+        const t = ichTeam(p);
+        const gespielt = runden.reduce((a, r) => a + r.abrechnung.total[t], 0);
+        const opt = runden.reduce((a, r) => a + p.optimiertRunden[r.nr].punkte[t], 0);
         return `<p class="muted klein">Optimiert: Der Computer holt mit euren Karten in ${runden.length === 1 ? 'dieser Runde' : 'allen ' + runden.length + ' Runden'} im Schnitt <b>${opt}</b> Punkte, gespielt habt ihr <b>${gespielt}</b>.</p>`;
       }
       if (laeuft) return `<p class="muted klein">Optimiere … ${fertig.length} von ${runden.length} Runden fertig.</p>`;

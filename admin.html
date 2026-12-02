@@ -65,7 +65,7 @@
       if (!k.anonym && (k.email || k.name)) return k.email || k.name;
       return 'anonym · ' + uid.slice(0, 6);
     }
-    const art = (e) => (e.quelle !== 'trainer' ? '' : `<span class="marke">${e.art === 'helfer' ? '🃏 Helfer' : e.art === 'quick' ? '⚡ Quick' : '🎯 Trainer'}</span>`);
+    const art = (e) => (e.art === 'online' ? '<span class="marke">🌐 Online</span>' : e.quelle !== 'trainer' ? '' : `<span class="marke">${e.art === 'helfer' ? '🃏 Helfer' : e.art === 'quick' ? '⚡ Quick' : '🎯 Trainer'}</span>`);
     const link = (e, n) => `verlauf.html?konto=${encodeURIComponent(e.uid)}&p=${encodeURIComponent(e.id)}${n ? `&runde=${n.runde}${n.stich != null ? '&stich=' + n.stich : ''}` : ''}&von=admin`;
 
     async function laden() {
@@ -91,12 +91,24 @@
         }
       }
       partien = Array.from(nachId.values()).sort((a, b) => (b.zeit || 0) - (a.zeit || 0));
+      // Markierungen aus allen Kopien: Online hat jeder Mitspieler seine
+      // eigene Kopie der Partie. Dieselbe Markierung (anonym gespielt, später
+      // angemeldet) nur einmal.
       notizen = [];
-      for (const e of partien) {
-        if (!e.notizen) continue;
-        let l = [];
-        try { l = JSON.parse(e.notizen); } catch (x) { l = []; }
-        for (const n of l) notizen.push({ e, n });
+      const gesehen = new Set();
+      for (const [uid, l] of Object.entries(index || {})) {
+        for (const [id, e0] of Object.entries(l || {})) {
+          if (!e0 || !e0.notizen) continue;
+          const e = Object.assign({ uid, id }, e0);
+          let ns = [];
+          try { ns = JSON.parse(e.notizen); } catch (x) { ns = []; }
+          for (const n of ns) {
+            const schluessel = [id, n.runde, n.stich, n.text].join('|');
+            if (gesehen.has(schluessel)) continue;
+            gesehen.add(schluessel);
+            notizen.push({ e, n });
+          }
+        }
       }
       notizen.sort((a, b) => (b.n.zeit || b.e.zeit || 0) - (a.n.zeit || a.e.zeit || 0));
       if (!notizen.length) ansicht = 'partien';

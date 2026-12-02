@@ -109,3 +109,31 @@ test('Lücken und Objekte statt Listen (so liefert sie die Datenbank)', () => {
   assert.deepEqual(fehler, []);
   assert.equal(spiel.fertig, true);
 });
+
+test('Online-Partie für den Verlauf: alle Hände, Stiche und Abrechnungen der fertigen Runden', () => {
+  const regeln = { runden: 3, weisen: true, stoeck: true };
+  const { wahr, log, handVerlauf } = spieleMitProtokoll(regeln, 321);
+  const spieler = [{ name: 'Mia', typ: 'mensch' }, { name: 'Anna', typ: 'schwer' }, { name: 'Tim', typ: 'mensch' }, { name: 'Clara', typ: 'schwer' }];
+  const p = P.alsPartie(regeln, log, { id: 'oABC0', start: 5, spieler, ich: 2, code: 'ABCDEF' });
+  assert.equal(p.runden.length, 3);
+  assert.ok(p.ende, 'fertig');
+  assert.deepEqual(p.summe, wahr.summe);
+  assert.equal(p.ich, 2);
+  assert.equal(p.online.code, 'ABCDEF');
+  p.runden.forEach((r, i) => {
+    assert.deepEqual(r.haende.map((h) => h.slice().sort((a, b) => a - b)), handVerlauf[i].map((h) => h.slice().sort((a, b) => a - b)), 'Hände Runde ' + i);
+    assert.equal(r.zuege.length, 36);
+    assert.deepEqual(r.abrechnung.total, wahr.runden[i].total, 'Abrechnung Runde ' + i);
+    assert.ok(r.zuege.every((z) => z.stufe === (z.s % 2 === 0 ? 'mensch' : 'schwer')));
+  });
+  // Mitten in der 3. Runde: nur die zwei fertigen Runden, noch nicht zu Ende
+  const bis = log.length - 10;
+  const halb = P.alsPartie(regeln, log.slice(0, bis), { id: 'oABC0', spieler });
+  assert.equal(halb.runden.length, 2);
+  assert.equal(halb.ende, null);
+  // Der Verlauf kann die Lage vor jedem Zug wieder aufbauen
+  const V = require('../jass-verlauf.js');
+  const z = p.runden[1].zuege.find((x) => x.s === 2 && x.stich === 3);
+  const lage = V.lageVorZug(p.regeln, p.runden[1], 3, 2);
+  assert.ok(lage && lage.runde.amZug === 2 && J.erlaubteFuer(lage, 2).includes(z.k));
+});

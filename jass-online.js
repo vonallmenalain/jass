@@ -753,10 +753,32 @@ function nachAufbau() {
   tisch.setze({ spiel, ansichtSitz: ansichtSitz(), spieler: spielerListe(), eingabe, tipps: info.tipps !== false });
   tisch.zeichne();
   zeigeHinweis(n);
+  merkeOnlinePartie();
   if (n.art === 'rundenende') zeigeRundenende();
   else if (n.art === 'fertig') zeigeSpielende();
   else if (dialogFuer && dialogFuer !== 'menu') { tisch.schliesseDialog(); dialogFuer = ''; }
   planeHost();
+}
+
+// Die Partie in den Verlauf («Gespielte Partien») – für jeden Menschen am
+// Tisch, nach jeder fertigen Runde, mit allen vier Händen und jedem Stich
+// (JassProtokoll.alsPartie). Alle am Tisch speichern dieselbe Id; mit
+// Konto (jass-konto.js) kommt sie auch ins Konto und zum Admin.
+function merkeOnlinePartie() {
+  const V = window.JassVerlauf;
+  if (!V || !code || !info || meinSitz < 0) return;
+  const id = ('o' + code + (Number(info.spielNr) || 0) + Number(info.erstellt || 0).toString(36)).slice(0, 40);
+  const alt = V.lade(id);
+  const spieler = [0, 1, 2, 3].map((s) => ({ name: sitzName(s), typ: sitze[s] && sitze[s].typ === 'mensch' ? 'mensch' : 'schwer' }));
+  let p;
+  try { p = P.alsPartie(info.regeln, log, { id, start: alt ? alt.start : Date.now(), spieler, ich: meinSitz, code }); } catch (e) { return; }
+  if (!p.runden.length) return;
+  if (alt && alt.runden.length === p.runden.length && !!alt.ende === !!p.ende) return;   // nichts Neues
+  if (alt) {
+    p.notizen = alt.notizen || [];
+    if (alt.optimiertRunden) p.optimiertRunden = alt.optimiertRunden;
+  }
+  V.speichere(p);
 }
 
 function zeigeHinweis(n) {
