@@ -8,11 +8,14 @@
  *   JassOptimieren.vorbereiten(regeln, aufzeichnung)   → Spiel nach der Ansage
  *   JassOptimieren.nachspielen(regeln, aufzeichnung, rechnen, beiZug)
  *                                                       → { punkte, zuege, code }
- *   JassOptimieren.starte(partie, beiFortschritt)       → Promise: 8 Durchgänge
- *                                     in Workern, { punkte (Schnitt), min, max, zuege }
+ *   JassOptimieren.starte(partie, beiFortschritt, anzahl, { runde, rechnen })
+ *                                     → Promise: 8 Durchgänge in Workern,
+ *                                     { punkte (Schnitt), min, max, zuege }
  *   JassOptimieren.werteHtml({ schnitt, gespielt, partie, gespieltAnsehen })
  *   JassOptimieren.verbinde(element, partie, speichern, beiFertig, beiAnsehen, beiGespielt)
- *   JassOptimieren.alsPartie(partie)  → der typische Durchgang als Partie (Verlauf)
+ *   JassOptimieren.alsPartie(partie, rundeIndex?)  → der typische Durchgang als
+ *                                     Partie (Verlauf); mit rundeIndex eine Runde
+ *                                     einer gespielten Partie (optimiertRunden)
  *
  * Die Seite rechnet nicht selbst: Dieselbe Datei läuft als Web Worker, damit
  * die Seite während der 36 Züge nicht hängt.
@@ -72,7 +75,7 @@
 
   // ------------------------------------------------------------ Seite
 
-  function aufzeichnungVon(partie) { return partie && partie.runden && partie.runden[0]; }
+  function aufzeichnungVon(partie, i) { return partie && partie.runden && partie.runden[i || 0]; }
 
   // Der Computer entscheidet bei fast gleichwertigen Karten zufällig – ein
   // einzelner Durchgang streut darum stark (gemessen: ±20 Punkte). Deshalb
@@ -93,10 +96,13 @@
   }
 
   // beiFortschritt(anteil 0..1)
-  function starte(partie, beiFortschritt, anzahl) {
-    // Rechentiefe «normal» des neuen Computers (Löser, Kartenschätzung):
-    // 8 Durchgänge mit «maximal» dauerten auf dem Handy mehrere Minuten.
-    const daten = { regeln: partie.regeln, aufzeichnung: aufzeichnungVon(partie), rechnen: 'normal' };
+  // optionen: { runde: Index der Runde (sonst die erste), rechnen: Rechentiefe }
+  function starte(partie, beiFortschritt, anzahl, optionen) {
+    const o = optionen || {};
+    // Training: Rechentiefe «normal» des neuen Computers (Löser,
+    // Kartenschätzung) – 8 Durchgänge mit «maximal» dauerten auf dem Handy
+    // mehrere Minuten. Gespielte Partien rechnen so genau wie gespielt.
+    const daten = { regeln: partie.regeln, aufzeichnung: aufzeichnungVon(partie, o.runde), rechnen: o.rechnen || 'normal' };
     const n = anzahl || DURCHGAENGE;
     const kerne = (root.navigator && root.navigator.hardwareConcurrency) || 2;
     const parallel = Math.max(1, Math.min(4, kerne - 1, n));
@@ -204,12 +210,14 @@
 
   // Der typische Durchgang als Partie, wie der Verlauf sie zeigt: dieselben
   // Karten und Ansagen, die Züge des Computers mit allen Gedanken.
-  function alsPartie(partie) {
-    const o = partie.optimiert;
-    const r = aufzeichnungVon(partie);
+  // Ohne rundeIndex: das Training (partie.optimiert, erste Runde); mit: eine
+  // Runde einer gespielten Partie (partie.optimiertRunden[nr]).
+  function alsPartie(partie, rundeIndex) {
+    const r = aufzeichnungVon(partie, rundeIndex);
+    const o = rundeIndex == null ? partie.optimiert : (partie.optimiertRunden || {})[r.nr];
     const ab = o.abrechnung || null;
     return {
-      format: 'jass-partie', version: 1, id: partie.id + '-optimiert', start: partie.start, ende: o.zeit || partie.ende,
+      format: 'jass-partie', version: 1, id: partie.id + '-optimiert' + (rundeIndex == null ? '' : '-' + r.nr), start: partie.start, ende: o.zeit || partie.ende,
       regeln: partie.regeln, spieler: partie.spieler.map((x) => ({ name: x.name, typ: 'schwer' })),
       rechnen: o.rechnen || 'normal', welten: B ? B.rechentiefe(o.rechnen || 'normal').welten : 300,
       runden: [{ nr: r.nr, ansager: r.ansager, haende: r.haende, ansagen: r.ansagen, zuege: o.zuege, abrechnung: ab, code: r.code, angesagtVon: r.angesagtVon, geschoben: r.geschoben }],
