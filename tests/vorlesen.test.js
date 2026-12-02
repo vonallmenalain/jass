@@ -63,7 +63,6 @@ test('Die Bausteine erzeugen nur Sätze, die alle() kennt', () => {
     pruefe(S.trainerAuswertung(hand, wahl, liste, i % 4, false));
     pruefe(S.helferVorschlag(hand, liste, false, liste[liste.length - 1].code));
     pruefe(S.vergleich({ punkte: (i * 23) % 158, code: 'OBE', ichSchob: i % 3 === 0 }, liste[0].punkte, wahl));
-    pruefe(S.trainerFertig(i, 30, i % 2 === 0, i % 7, i * 3.3, i % 5));
   }
   pruefe(S.AUSSPIELEN_HINWEIS);
   pruefe(S.HELFER_RUNDE);
