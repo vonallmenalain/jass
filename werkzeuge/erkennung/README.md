@@ -50,6 +50,27 @@ Mit `ERKENNUNG_FOTOS=<ordner>` (Fotos `<name>.jpg` und `soll.json`) misst
 `train.py` alle 1000 Schritte an echten Handfotos. Diese Fotos liegen nicht im
 Repo.
 
+## Echte Fotos aus dem Trumpf-Helfer
+
+Jedes Foto im Trumpf-Helfer kommt im Hintergrund in die Datenbank
+(`fotos/<uid>/<id>`, JPEG mit langer Seite ≤ 1280), dazu was erkannt wurde und
+was am Ende stimmte (`fotoLabels/<uid>/<id>`, `jass-fotoprobe.js`): Nach dem
+Foto lässt sich jede Karte bestätigen, ersetzen oder entfernen. Im
+Admin-Bereich unter **📷 Fotos** stehen sie getrennt nach «Korrekt» (nichts
+ersetzt, entfernt oder dazugenommen) und «Mit Anpassungen»; dort lassen sie
+sich ansehen, löschen und als eine Datei herunterladen.
+
+```
+python fotos-auspacken.py jass-fotos-alle-….json echte-fotos            # <id>.jpg + soll.json + angaben.json
+python fotos-auspacken.py jass-fotos-alle-….json echte-fotos --nur angepasst
+ERKENNUNG_FOTOS=echte-fotos python train.py …                         # misst daran
+```
+
+`angaben.json` hält je Foto auch die Fundstellen der Erkennung fest (`erkannt`:
+Karte, Sicherheit, x/y als Anteil des Bildes) und welche davon ersetzt wurden –
+an der Fundstelle einer ersetzten Karte liegt die richtige. Damit lassen sich
+die Fotos später auch zum Nachtrainieren verwenden, nicht nur zum Messen.
+
 Neues Netz → neuer Dateiname (`karten-2.onnx`) und `MODELL` in
 `jass-erkennung.js` anpassen: Der Service Worker legt die Datei beim ersten
 Gebrauch ab und fragt sie danach nicht mehr neu an.
