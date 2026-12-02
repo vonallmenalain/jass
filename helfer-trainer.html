@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0e13" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml" />
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta property="og:site_name" content="Jass" />
+  <meta property="og:title" content="Trumpf-Helfer-Trainer" />
+  <meta property="og:image" content="https://jass.alae.app/icons/teilen.png" />
+  <meta property="og:image:width" content="600" />
+  <meta property="og:image:height" content="600" />
+  <meta property="og:type" content="website" />
+  <link rel="manifest" href="app.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" />
+  <link rel="stylesheet" href="jass-design.css" />
+  <script src="jass-design.js"></script>
+  <title>Trumpf-Helfer-Trainer</title>
+  <link rel="stylesheet" href="jass-ui.css" />
+  <style>
+    .foto { width: 100%; height: auto; display: block; border-radius: 14px; background: #000; }
+    .foto-rahmen { position: relative; }
+    .foto-rahmen.ort-modus .foto { cursor: crosshair; outline: 3px solid #2563eb; outline-offset: 2px; }
+    .foto-auge {
+      position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+      display: grid; place-items: center; cursor: pointer; color: #fff;
+      background: rgba(15, 23, 42, .72); border: 1px solid rgba(255, 255, 255, .35);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    }
+    .foto-auge svg { width: 24px; height: 24px; }
+    .ort-hinweis {
+      position: absolute; left: 8px; right: 60px; top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 8px 10px; border-radius: 12px; background: rgba(37, 99, 235, .92); color: #fff; font-size: 13.5px; font-weight: 700;
+    }
+    .ort-hinweis[hidden] { display: none; }
+    .ort-hinweis button { border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+    .meine-hand {
+      background: radial-gradient(ellipse at center, #252832 0%, #15171d 60%, #0c0d11 100%);
+      border-radius: 20px; padding: 10px; border: 1px solid rgba(255,255,255,0.12);
+      display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; min-height: 80px;
+    }
+    .meine-hand .leer { border: 2px dashed rgba(255,255,255,.25); border-radius: 8px; aspect-ratio: 100 / 140; }
+    .meine-hand button { padding: 0; border: none; background: none; position: relative; cursor: pointer; }
+    .meine-hand .karte-svg { width: 100%; display: block; }
+    .meine-hand button.gewaehlt .karte-svg { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 7px; }
+    .meine-hand button.unsicher .karte-svg { outline: 3px dashed #fbbf24; outline-offset: 1px; border-radius: 7px; }
+    .meine-hand button.gewaehlt.unsicher .karte-svg { outline: 3px solid var(--accent); }
+    .meine-hand button::after { position: absolute; top: -7px; right: -5px; width: 18px; height: 18px; border-radius: 50%; font: 800 11px/18px system-ui, sans-serif; text-align: center; }
+    .meine-hand button.unsicher::after { content: '?'; background: #fbbf24; color: #111827; }
+    .meine-hand button.ok::after { content: '✓'; background: #34d399; color: #052e1c; }
+    .meine-hand button.ort::after { content: '📍'; background: #2563eb; color: #fff; font-size: 10px; }
+    .detail { border: 1px solid var(--accent); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: rgba(254, 121, 113, .06); }
+    .detail[hidden] { display: none; }
+    .detail-kopf { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: start; }
+    .detail-kopf canvas { width: 150px; height: 150px; border-radius: 12px; background: #000; display: block; }
+    .detail-kopf .ohne-ort { width: 150px; height: 150px; border-radius: 12px; border: 2px dashed rgba(255,255,255,.25); display: grid; place-items: center; text-align: center; font-size: 12.5px; color: var(--muted); padding: 8px; }
+    .detail-kopf .wer { display: flex; flex-direction: column; gap: 6px; }
+    .detail-kopf .wer .karte-svg { width: 56px; display: block; }
+    .detail .knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+    .vorschlaege { display: flex; flex-wrap: wrap; gap: 6px; }
+    .vorschlaege button { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255,255,255,.05); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+    .vorschlaege button .karte-svg { width: 30px; display: block; }
+    .vorschlaege button:disabled { opacity: .35; }
+    .auswahl { display: flex; flex-direction: column; gap: 6px; }
+    .farb-reihe { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+    .farb-reihe button { padding: 0; border: none; background: none; border-radius: 7px; cursor: pointer; }
+    .farb-reihe button .karte-svg { width: 100%; display: block; }
+    .farb-reihe button:disabled { opacity: .3; }
+    .farb-reihe button.gewaehlt .karte-svg { filter: drop-shadow(0 0 6px rgba(253, 224, 71, .95)); }
+    .kreisel { width: 18px; height: 18px; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); border-top-color: var(--accent); animation: dreh 0.8s linear infinite; flex-shrink: 0; }
+    @keyframes dreh { to { transform: rotate(360deg); } }
+    .stand { display: flex; align-items: center; gap: 10px; }
+    .ok-text { color: #34d399; font-weight: 700; }
+    .fehler-text { color: #ff9d96; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="app" style="--max: 760px">
+    <div class="topbar">
+      <a class="icon-btn" href="admin.html" aria-label="Zurück">←</a>
+      <div class="topbar-titel"><span class="eyebrow">Admin</span><h1>Trumpf-Helfer-Trainer</h1></div>
+    </div>
+    <div class="stack" id="inhalt" style="gap:14px"><div class="panel"><p class="muted">Lade …</p></div></div>
+  </div>
+
+  <script src="jass-engine.js"></script>
+  <script src="jass-karten.js"></script>
+  <script src="jass-einstellungen.js"></script>
+  <script src="jass-erkennung.js"></script>
+  <script src="jass-fotoprobe.js"></script>
+  <script src="jass-fotoansicht.js"></script>
+  <script type="module">
+    // Trumpf-Helfer-Trainer (nur Admin): Fotos von Händen fürs Training der
+    // Kartenerkennung. Wie im Trumpf-Helfer erkennt die Seite die Karten;
+    // hier lässt sich jede Karte genau prüfen: aus welchem Ausschnitt sie
+    // erkannt wurde, bestätigen, durch die richtige ersetzen (Vorschläge aus
+    // weiteren Fundstellen) und ihren Ort im Foto von Hand festlegen. Erst
+    // «Hand speichern» legt Foto und Angaben ab (quelle: training).
+    import './jass-konto.js';
+    const K = window.JassKonto;
+    const J = window.JassEngine;
+    const KA = window.JassKarten;
+    const R = window.JassErkennung;
+    const P = window.JassFotoProbe;
+    const F = window.JassFotoAnsicht;
+    const E = window.JassEinstellungen;
+    KA.setzeFarben(E.ladeAnzeige().farben);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const neueId = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    const KANDIDATEN = 14;   // die 9 der Hand und 5 Vorschläge
+
+    let probe = null;        // jass-fotoprobe.js
+    let bild = null;         // das Foto (Image)
+    let werte = {};          // Karte → Sicherheit der Erkennung (0..1)
+    let vorschlaege = [];    // weitere Fundstellen: [{ karte, wert, x, y }]
+    let gewaehlt = null;     // Karte, die gerade geprüft wird
+    let ortFuer = null;      // Karte, deren Ort gerade im Foto angetippt wird
+    let ersatzOffen = false;
+    let sichtbar = true;
+    let gespeichert = 0;
+    let fotoNr = 0;
+    const hand = () => (probe ? probe.karten.map((k) => k.karte) : []);
+    const eintrag = (k) => probe && probe.karten.find((x) => x.karte === k);
+
+    async function start() {
+      const z = await K.bereit;
+      if (!z.admin) {
+        $('inhalt').innerHTML = `<div class="panel stack"><p><b>Kein Zugriff.</b></p>
+          <p class="muted">Der Trumpf-Helfer-Trainer ist nur für den Admin. Melde dich auf der <a href="konto.html">Konto-Seite</a> mit dem Admin-Konto an.</p></div>`;
+        return;
+      }
+      $('inhalt').innerHTML = `
+        <div class="panel stack">
+          <p class="muted klein">Fotos für das Training der Kartenerkennung. Foto aufnehmen, jede Karte prüfen – bei falscher Zuordnung die richtige Karte wählen und ihre Ecke im Foto antippen –, dann die Hand speichern. Gespeichert wird unter Admin → 📷 Fotos (Filter «Training»).</p>
+          <div class="reihe">
+            <label class="btn" style="cursor:pointer">📷 Foto aufnehmen<input type="file" accept="image/*" capture="environment" id="kamera" hidden></label>
+            <label class="btn-ghost" style="cursor:pointer">🖼 Aus der Galerie<input type="file" accept="image/*" id="galerie" hidden></label>
+          </div>
+          <p class="muted klein" id="zaehler">In dieser Sitzung gespeichert: 0</p>
+        </div>
+        <div class="panel stack" id="fotoPanel" hidden>
+          <div class="foto-rahmen" id="rahmen">
+            <canvas class="foto" id="foto" role="img" aria-label="Foto der Hand"></canvas>
+            <button class="foto-auge" type="button" id="fotoAuge"></button>
+            <div class="ort-hinweis" id="ortHinweis" hidden><span id="ortText"></span><button type="button" id="ortAbbrechen">Abbrechen</button></div>
+          </div>
+          <div id="fotoText" class="stand"></div>
+        </div>
+        <div class="panel stack" id="handPanel" hidden>
+          <h2 id="handTitel">Karten</h2>
+          <p class="muted klein">Tippe eine Karte an (oder ihre Marke im Foto), um sie zu prüfen.</p>
+          <div class="meine-hand" id="hand"></div>
+          <div class="detail" id="detail" hidden></div>
+          <details id="dazu"><summary class="muted" style="cursor:pointer">Karte dazunehmen</summary><div class="auswahl" id="auswahl" style="margin-top:8px"></div></details>
+          <div class="reihe">
+            <button class="btn-ghost" type="button" id="alleKorrekt">✓ Alle korrekt</button>
+            <button class="btn" type="button" id="speichern">💾 Hand speichern</button>
+          </div>
+          <p class="muted klein" id="status"></p>
+        </div>`;
+      $('kamera').addEventListener('change', neuesFoto);
+      $('galerie').addEventListener('change', neuesFoto);
+      $('kamera').closest('label').addEventListener('pointerdown', () => R.vorladen());
+      $('galerie').closest('label').addEventListener('pointerdown', () => R.vorladen());
+      $('fotoAuge').addEventListener('click', () => { sichtbar = !sichtbar; zeigeAuge(); zeichneFoto(); });
+      $('foto').addEventListener('click', fotoGetippt);
+      $('ortAbbrechen').addEventListener('click', () => { ortFuer = null; zeigeOrtModus(); });
+      $('alleKorrekt').addEventListener('click', () => { if (!probe) return; P.alleBestaetigen(probe); alles(); });
+      $('speichern').addEventListener('click', speichern);
+      zeigeAuge();
+    }
+
+    // ---- Foto und Erkennung
+    async function neuesFoto(e) {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      const nr = ++fotoNr;
+      probe = null; gewaehlt = null; ortFuer = null; ersatzOffen = false; sichtbar = true;
+      bild = new Image();
+      bild.src = URL.createObjectURL(f);
+      try { await bild.decode(); } catch (x) { /* zeigt dann kein Bild */ }
+      if (nr !== fotoNr) return;
+      $('fotoPanel').hidden = false;
+      $('handPanel').hidden = true;
+      $('status').textContent = '';
+      zeigeAuge();
+      F.zeichne($('foto'), bild, [], {});
+      $('fotoText').innerHTML = '<span class="kreisel"></span><span class="muted klein">Ich suche die Karten …</span>';
+      try {
+        const r = await R.erkenne(f, { anzahl: KANDIDATEN });
+        if (nr !== fotoNr) return;
+        const neun = r.karten.slice(0, 9);
+        vorschlaege = r.karten.slice(9);
+        werte = {};
+        r.karten.forEach((k) => { werte[k.karte] = k.wert; });
+        probe = P.neu(neueId(), neun, r.alle);
+        probe.quelle = 'training';
+        $('fotoText').innerHTML = `<span class="muted klein">${neun.filter((k) => k.wert < R.SICHER).length} von 9 unsicher (gelb). Prüfe jede Karte, dann speichern.</span>`;
+        $('handPanel').hidden = false;
+        alles();
+      } catch (x) {
+        if (nr !== fotoNr) return;
+        console.warn(x);
+        $('fotoText').innerHTML = '<span class="fehler-text">Die Erkennung hat nicht geklappt.</span>';
+      }
+    }
+
+    // ---- Zeichnen
+    function marken() {
+      if (!probe) return [];
+      const l = [];
+      for (const k of probe.karten) {
+        const o = P.ortVon(probe, k.karte);
+        if (!o) continue;
+        const art = o.vonHand ? 'ort' : k.status === 'bestaetigt' || k.status === 'ersetzt' ? 'ok' : (werte[k.karte] || 0) < R.SICHER ? 'unsicher' : 'sicher';
+        l.push({ karte: k.karte, x: o.x, y: o.y, art });
+      }
+      // entfernte Fundstellen grau – so sieht man z. B. zwei Karten aus einer
+      for (const k of probe.entfernt) {
+        const e = probe.erkannt.find((x) => x.karte === k);
+        if (e) l.push({ karte: k, x: e.x, y: e.y, art: 'weg' });
+      }
+      return l;
+    }
+    function zeichneFoto() {
+      if (!bild) return;
+      F.zeichne($('foto'), bild, marken(), { sichtbar, markiert: gewaehlt, maxSeite: 1400 });
+    }
+    const AUGE_AUF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const AUGE_ZU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.8.7 5.2 1.6M22 12s-3.6 7-10 7c-2 0-3.8-.7-5.2-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+    function zeigeAuge() {
+      const b = $('fotoAuge');
+      if (!b) return;
+      b.innerHTML = sichtbar ? AUGE_AUF : AUGE_ZU;
+      const t = sichtbar ? 'Zuordnung ausblenden' : 'Zuordnung einblenden';
+      b.setAttribute('aria-label', t); b.title = t; b.setAttribute('aria-pressed', String(sichtbar));
+    }
+    function klasse(k) {
+      const e = eintrag(k);
+      const o = P.ortVon(probe, k);
+      const c = [];
+      if (k === gewaehlt) c.push('gewaehlt');
+      if (o && o.vonHand) c.push('ort');
+      else if (e.status === 'bestaetigt' || e.status === 'ersetzt') c.push('ok');
+      else if (e.status === 'erkannt' && (werte[k] || 0) < R.SICHER) c.push('unsicher');
+      return c.join(' ');
+    }
+    function alles() {
+      if (!probe) return;
+      const h = hand();
+      $('handTitel').textContent = `Karten: ${h.length} von 9`;
+      $('hand').innerHTML = J.sortiereHand(h, null).map((k) => `<button type="button" data-karte="${k}" class="${klasse(k)}" aria-label="${esc(J.kartenName(k))} prüfen">${KA.svg(k)}</button>`).join('') + '<div class="leer"></div>'.repeat(Math.max(0, 9 - h.length));
+      $('hand').querySelectorAll('[data-karte]').forEach((b) => b.addEventListener('click', () => waehle(Number(b.dataset.karte))));
+      // Karte dazunehmen (wenn eine fehlt)
+      $('dazu').hidden = h.length >= 9;
+      if (h.length < 9) $('dazu').open = true;
+      $('auswahl').innerHTML = raster(null, (x) => h.includes(x));
+      $('auswahl').querySelectorAll('[data-wahl]').forEach((b) => b.addEventListener('click', () => {
+        const x = Number(b.dataset.wahl);
+        P.fuegeHinzu(probe, x);
+        gewaehlt = x;
+        ersatzOffen = false;
+        alles();
+        // gleich den Ort im Foto festlegen
+        ortFuer = x;
+        zeigeOrtModus();
+      }));
+      const offen = probe.karten.some((k) => k.status === 'erkannt');
+      $('alleKorrekt').disabled = !offen;
+      $('alleKorrekt').textContent = offen ? '✓ Alle korrekt' : '✓ Alle geprüft';
+      $('speichern').disabled = h.length !== 9;
+      zeichneDetail();
+      zeichneFoto();
+    }
+    function raster(aktuell, gesperrt) {
+      return [0, 1, 2, 3].map((f) => `<div class="farb-reihe">${[8, 7, 6, 5, 4, 3, 2, 1, 0].map((w) => {
+        const x = J.karte(f, w);
+        return `<button type="button" data-wahl="${x}" class="${x === aktuell ? 'gewaehlt' : ''}" ${gesperrt(x) ? 'disabled' : ''} aria-label="${esc(J.kartenName(x))}">${KA.svg(x)}</button>`;
+      }).join('')}</div>`).join('');
+    }
+
+    // ---- Eine Karte prüfen
+    function waehle(k) {
+      gewaehlt = gewaehlt === k ? null : k;
+      ersatzOffen = false;
+      ortFuer = null;
+      zeigeOrtModus();
+      alles();
+      if (gewaehlt != null) $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function zeichneDetail() {
+      const d = $('detail');
+      const k = gewaehlt;
+      const e = k != null && eintrag(k);
+      if (!e) { d.hidden = true; d.innerHTML = ''; return; }
+      d.hidden = false;
+      const o = P.ortVon(probe, k);
+      const wert = werte[k];
+      const wie = e.status === 'neu' ? 'von Hand dazugenommen'
+        : e.status === 'ersetzt' ? `ersetzt – erkannt war ${esc(J.kartenName(e.von))}`
+          : `erkannt mit ${Math.round(100 * (wert || 0))} %${(wert || 0) < R.SICHER ? ' – unsicher' : ''}${e.status === 'bestaetigt' ? ' · bestätigt' : ''}`;
+      const ortText = o ? (o.vonHand ? 'Ort von Hand gesetzt' : 'Ort: Fundstelle der Erkennung') : 'noch kein Ort im Foto';
+      const h = hand();
+      const frei = vorschlaege.filter((v) => !h.includes(v.karte));
+      d.innerHTML = `
+        <div class="detail-kopf">
+          ${o ? '<canvas id="ausschnitt" aria-label="Ausschnitt aus dem Foto"></canvas>' : '<div class="ohne-ort">Noch kein Ort – «📍 Ort im Foto» und dann die Ecke der Karte antippen.</div>'}
+          <div class="wer">${KA.svg(k)}<b>${esc(J.kartenName(k))}</b><span class="muted klein">${wie}</span><span class="muted klein">${ortText}</span></div>
+        </div>
+        <div class="knoepfe">
+          <button class="btn btn-klein" type="button" id="dStimmt">✓ Stimmt</button>
+          <button class="btn-ghost btn-klein" type="button" id="dAndere">${ersatzOffen ? 'Andere Karte ▲' : 'Andere Karte …'}</button>
+          <button class="btn-ghost btn-klein" type="button" id="dOrt">📍 Ort im Foto</button>
+          <button class="btn-ghost btn-klein" type="button" id="dWeg">Entfernen</button>
+        </div>
+        ${ersatzOffen ? `<div class="stack" style="gap:8px">
+          ${frei.length ? `<span class="muted klein">Vorschläge – weitere Fundstellen der Erkennung (mit ihrem Ort):</span>
+            <div class="vorschlaege">${frei.map((v) => `<button type="button" data-vorschlag="${v.karte}">${KA.svg(v.karte)}${esc(J.kurzName(v.karte))} · ${Math.round(100 * v.wert)} %</button>`).join('')}</div>` : ''}
+          <span class="muted klein">Oder die richtige Karte wählen (danach ihre Ecke im Foto antippen):</span>
+          <div class="auswahl">${raster(k, (x) => x !== k && h.includes(x))}</div>
+        </div>` : ''}`;
+      if (o) {
+        F.ausschnitt($('ausschnitt'), bild, o.x, o.y, marken().filter((m) => m.karte !== k), { groesse: 150 });
+      }
+      $('dStimmt').addEventListener('click', () => { P.bestaetige(probe, k); gewaehlt = null; alles(); });
+      $('dAndere').addEventListener('click', () => { ersatzOffen = !ersatzOffen; zeichneDetail(); });
+      $('dOrt').addEventListener('click', () => { ortFuer = k; zeigeOrtModus(); $('rahmen').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+      $('dWeg').addEventListener('click', () => { P.entferne(probe, k); gewaehlt = null; alles(); });
+      d.querySelectorAll('[data-vorschlag]').forEach((b) => b.addEventListener('click', () => {
+        const v = vorschlaege.find((x) => x.karte === Number(b.dataset.vorschlag));
+        ersetze(k, v.karte);
+        P.setzeOrt(probe, v.karte, v.x, v.y);
+        alles();
+      }));
+      d.querySelectorAll('[data-wahl]').forEach((b) => b.addEventListener('click', () => {
+        const x = Number(b.dataset.wahl);
+        if (x === k) { P.bestaetige(probe, k); gewaehlt = null; alles(); return; }
+        ersetze(k, x);
+        alles();
+        ortFuer = x;
+        zeigeOrtModus();
+        $('rahmen').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }));
+    }
+    function ersetze(alt, neu) {
+      P.ersetze(probe, alt, neu);
+      gewaehlt = neu;
+      ersatzOffen = false;
+    }
+
+    // ---- Ort im Foto antippen
+    function zeigeOrtModus() {
+      const an = ortFuer != null;
+      $('rahmen').classList.toggle('ort-modus', an);
+      $('ortHinweis').hidden = !an;
+      if (an) $('ortText').textContent = `Tippe im Foto auf die Ecke von ${J.kartenName(ortFuer)} (Zahl und Symbol).`;
+    }
+    function fotoGetippt(e) {
+      if (!probe) return;
+      const p = F.punkt($('foto'), e);
+      if (ortFuer != null) {
+        P.setzeOrt(probe, ortFuer, p.x, p.y);
+        gewaehlt = ortFuer;
+        ortFuer = null;
+        zeigeOrtModus();
+        alles();
+        return;
+      }
+      const m = F.naechste(marken().filter((x) => x.art !== 'weg'), p.x, p.y, $('foto'));
+      if (m) waehle(m.karte);
+    }
+
+    // ---- Speichern
+    async function speichern() {
+      if (!probe || hand().length !== 9) return;
+      const offen = probe.karten.filter((k) => k.status === 'erkannt').length;
+      if (offen && !confirm(`${offen} ${offen === 1 ? 'Karte ist' : 'Karten sind'} noch nicht geprüft. Trotzdem speichern?`)) return;
+      const knopf = $('speichern');
+      knopf.disabled = true;
+      $('status').innerHTML = '<span class="muted">Speichere …</span>';
+      try {
+        const b = F.bildDaten(bild, 1280);
+        if (!b) throw new Error('Foto lässt sich nicht umwandeln');
+        await K.fotoMerken(Object.assign({ id: probe.id, zeit: probe.zeit, label: P.label(probe) }, b));
+        gespeichert++;
+        const st = P.status(probe);
+        $('zaehler').textContent = 'In dieser Sitzung gespeichert: ' + gespeichert;
+        probe = null; bild = null; gewaehlt = null; ortFuer = null;
+        $('fotoPanel').hidden = true;
+        $('handPanel').hidden = true;
+        $('zaehler').innerHTML = `<span class="ok-text">✓ Gespeichert (${st === 'korrekt' ? 'korrekt' : 'mit Anpassungen'}).</span> In dieser Sitzung: ${gespeichert}. Nächstes Foto?`;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (x) {
+        $('status').innerHTML = `<span class="fehler-text">Speichern ging nicht: ${esc((x && (x.code || x.message)) || x)}</span>`;
+        knopf.disabled = false;
+      }
+    }
+
+    start().catch((e) => {
+      $('inhalt').innerHTML = `<div class="panel"><p class="muted">Laden ging nicht: ${esc((e && (e.code || e.message)) || e)}</p></div>`;
+    });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('service-worker.js').catch(function () {});
+  </script>
+</body>
+</html>

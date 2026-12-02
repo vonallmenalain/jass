@@ -66,6 +66,15 @@ python fotos-auspacken.py jass-fotos-alle-….json echte-fotos --nur angepasst
 ERKENNUNG_FOTOS=echte-fotos python train.py …                         # misst daran
 ```
 
+**Trumpf-Helfer-Trainer** (`helfer-trainer.html`, nur Admin, Link im
+Admin-Bereich): Fotos gezielt fürs Training aufnehmen. Zu jeder Karte zeigt
+er den Ausschnitt, aus dem sie erkannt wurde; eine falsche Karte lässt sich
+durch einen Vorschlag (weitere Fundstellen der Erkennung, Platz 10–14, mit
+ihrem Ort) oder eine beliebige Karte ersetzen und ihr Ort im Foto antippen
+(die Ecke mit Zahl und Symbol). «Alle korrekt», dann «Hand speichern» – die
+Angaben bekommen `quelle: "training"` und `orte` ([Karte, x, y] von Hand);
+in Admin → 📷 Fotos unter «Training».
+
 `angaben.json` hält je Foto auch die Fundstellen der Erkennung fest (`erkannt`:
 Karte, Sicherheit, x/y als Anteil des Bildes) und welche davon ersetzt wurden –
 an der Fundstelle einer ersetzten Karte liegt die richtige. Damit lassen sich

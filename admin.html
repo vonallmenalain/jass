@@ -186,10 +186,10 @@
           : '<p class="muted">Keine Partien.</p>');
       } else if (ansicht === 'fotos') {
         const l = fotosGefiltert();
-        const z = { alle: fotos.length, korrekt: fotos.filter((f) => f.status === 'korrekt').length, angepasst: fotos.filter((f) => f.status === 'angepasst').length };
+        const z = { alle: fotos.length, korrekt: fotos.filter((f) => f.status === 'korrekt').length, angepasst: fotos.filter((f) => f.status === 'angepasst').length, training: fotos.filter((f) => f.quelle === 'training').length };
         const fs = (w, t) => `<button type="button" data-foto-filter="${w}" class="${fotoFilter === w ? 'aktiv' : ''}">${t} <span class="muted">${z[w]}</span></button>`;
         liste = `<div class="panel stack">
-            <div class="segmente" id="fotoFilter">${fs('alle', 'Alle')}${fs('korrekt', '✓ Korrekt')}${fs('angepasst', '✎ Mit Anpassungen')}</div>
+            <div class="segmente" id="fotoFilter">${fs('alle', 'Alle')}${fs('korrekt', '✓ Korrekt')}${fs('angepasst', '✎ Mit Anpassungen')}${fs('training', '🎯 Training')}</div>
             <p class="muted klein">Fotos aus dem Trumpf-Helfer mit dem, was die Erkennung fand und was am Ende stimmte. «Korrekt»: nichts ersetzt, entfernt oder dazugenommen. Fürs Nachtrainieren herunterladen und mit <code>werkzeuge/erkennung/fotos-auspacken.py</code> auspacken.</p>
             <button class="btn btn-klein" type="button" id="fotosLaden" style="align-self:flex-start" ${l.length ? '' : 'disabled'}>⬇︎ ${l.length} ${l.length === 1 ? 'Foto' : 'Fotos'} für Training herunterladen</button>
           </div>`
@@ -215,7 +215,7 @@
           <div class="segmente" id="ansichten">${seg('markierungen', '🚩 Markierungen')}${seg('partien', 'Alle Partien')}${seg('fotos', '📷 Fotos')}${seg('konten', 'Konten')}</div>
           ${ansicht === 'konten' || ansicht === 'fotos' ? '' : `<div class="segmente" id="quellen">${qu('alle', 'Alle')}${qu('spiel', 'Gegen Computer')}${qu('trainer', 'Training')}</div>`}
           <input class="text-feld suche" type="search" id="suche" placeholder="Suchen: E-Mail, Namen, Text" value="${esc(suche)}" />
-          <button class="btn-ghost btn-klein" type="button" id="neuLaden" style="align-self:flex-start">↻ Neu laden</button>
+          <div class="reihe"><button class="btn-ghost btn-klein" type="button" id="neuLaden">↻ Neu laden</button><a class="btn-ghost btn-klein" href="helfer-trainer.html">📷 Trumpf-Helfer-Trainer</a></div>
         </div>
         <div class="liste">${liste}</div>`;
       $('ansichten').addEventListener('click', (e) => { const b = e.target.closest('[data-ansicht]'); if (!b) return; ansicht = b.dataset.ansicht; anzahl = 100; zeichne(); });
@@ -270,7 +270,8 @@
     // ---------------------------------------------- Fotos (Trumpf-Helfer)
     const name = (k) => J.kurzName(k);
     function fotosGefiltert() {
-      return fotos.filter((f) => (fotoFilter === 'alle' || f.status === fotoFilter) && (!suche || wer(f.uid).toLowerCase().includes(suche)));
+      const passtFilter = (f) => fotoFilter === 'alle' || (fotoFilter === 'training' ? f.quelle === 'training' : f.status === fotoFilter);
+      return fotos.filter((f) => passtFilter(f) && (!suche || wer(f.uid).toLowerCase().includes(suche)));
     }
     function fotoZusammenfassung(f) {
       const teile = [];
@@ -284,12 +285,13 @@
       if ((f.ersetzt || []).length) teile.push('ersetzt: ' + f.ersetzt.map(([a, b]) => name(a) + ' → ' + name(b)).join(', '));
       if ((f.entfernt || []).length) teile.push('entfernt: ' + f.entfernt.map(name).join(', '));
       if ((f.neu || []).length) teile.push('dazu: ' + f.neu.map(name).join(', '));
+      if ((f.orte || []).length) teile.push((f.orte.length === 1 ? '1 Ort' : f.orte.length + ' Orte') + ' von Hand');
       return teile.join(' · ');
     }
     function fotoEintrag(f) {
       return `<div class="eintrag foto-eintrag" data-foto="${esc(f.uid + '|' + f.id)}" role="button" tabindex="0">
           <span class="kopf"><span class="wer">${esc(wer(f.uid))}</span><span>${esc(datum(f.zeit))}</span></span>
-          <span class="text"><span class="status ${f.status === 'korrekt' ? 'korrekt' : 'angepasst'}">${f.status === 'korrekt' ? '✓ korrekt' : '✎ angepasst'}</span>${esc(fotoZusammenfassung(f))}</span>
+          <span class="text">${f.quelle === 'training' ? '<span class="marke">🎯 Training</span>' : ''}<span class="status ${f.status === 'korrekt' ? 'korrekt' : 'angepasst'}">${f.status === 'korrekt' ? '✓ korrekt' : '✎ angepasst'}</span>${esc(fotoZusammenfassung(f))}</span>
           <div class="foto-platz"></div>
         </div>`;
     }
@@ -335,6 +337,17 @@
             if (ctx.roundRect) ctx.roundRect(x * c.width - breit / 2, y * c.height - r * 0.75, breit, r * 1.5, r * 0.5); else ctx.rect(x * c.width - breit / 2, y * c.height - r * 0.75, breit, r * 1.5);
             ctx.fill();
             ctx.fillStyle = weg.has(k) || ersetzt.has(k) ? '#111827' : '#fff';
+            ctx.fillText(text, x * c.width, y * c.height + 1);
+          }
+          // von Hand gesetzte Orte (Trumpf-Helfer-Trainer): blau
+          for (const [k, x, y] of f.orte || []) {
+            const text = '📍 ' + name(k);
+            const breit = Math.max(r * 2.2, ctx.measureText(text).width + r);
+            ctx.fillStyle = 'rgba(37, 99, 235, .92)';
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(x * c.width - breit / 2, y * c.height - r * 0.75, breit, r * 1.5, r * 0.5); else ctx.rect(x * c.width - breit / 2, y * c.height - r * 0.75, breit, r * 1.5);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
             ctx.fillText(text, x * c.width, y * c.height + 1);
           }
         };
@@ -391,6 +404,8 @@
           ersetzt: (f.ersetzt || []).map(([a, b]) => [FP.kurz(a), FP.kurz(b)]),
           entfernt: (f.entfernt || []).map(FP.kurz),
           neu: (f.neu || []).map(FP.kurz),
+          orte: (f.orte || []).map(([k, x, y]) => [FP.kurz(k), x, y]),
+          quelle: f.quelle || null,
           alle: f.alle || null,
         });
       }

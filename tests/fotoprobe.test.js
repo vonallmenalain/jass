@@ -64,6 +64,24 @@ test('«Alle Karten stimmen»: der Rest bestätigt, Korrekturen bleiben', () => 
   assert.equal(P.label(q).bestaetigt.length, 9);
 });
 
+test('Orte von Hand: ersetzte oder dazugenommene Karte im Foto festlegen', () => {
+  const p = P.neu('f5', erkannt, null);
+  assert.deepEqual(P.ortVon(p, 21), { x: 0.85, y: 0.512, vonHand: false }, 'erkannt: Fundstelle');
+  P.ersetze(p, 21, 22);
+  assert.deepEqual(P.ortVon(p, 22), { x: 0.85, y: 0.512, vonHand: false }, 'ersetzt: dieselbe Fundstelle');
+  assert.ok(P.setzeOrt(p, 22, 0.40123, 0.3));
+  assert.deepEqual(P.ortVon(p, 22), { x: 0.401, y: 0.3, vonHand: true });
+  P.fuegeHinzu(p, 35);
+  assert.equal(P.ortVon(p, 35), null, 'dazugenommen: noch kein Ort');
+  assert.equal(P.setzeOrt(p, 35, 1.2, 0.5), false, 'ausserhalb des Fotos');
+  P.setzeOrt(p, 35, 0.9, 0.9);
+  p.quelle = 'training';
+  const l = P.label(p);
+  assert.deepEqual(l.orte, [[22, 0.401, 0.3], [35, 0.9, 0.9]]);
+  assert.equal(l.quelle, 'training');
+  assert.equal(P.label(P.neu('f6', erkannt, null)).orte, undefined, 'ohne Orte kein Feld');
+});
+
 test('Kartenname wie beim Training (train.py)', () => {
   assert.equal(P.kurz(0), 'S6');
   assert.equal(P.kurz(13), 'H10');

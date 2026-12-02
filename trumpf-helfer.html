@@ -45,8 +45,6 @@
     .meine-hand button.bestaetigt::after { content: '✓'; position: absolute; top: -7px; right: -5px; width: 18px; height: 18px; border-radius: 50%;
       background: #34d399; color: #052e1c; font: 800 12px/18px system-ui, sans-serif; text-align: center; }
     .pruef-karte { width: 120px; align-self: center; }
-    #alleStimmen { align-self: flex-start; }
-    #alleStimmen:disabled { opacity: 1; color: #34d399; border-color: rgba(52, 211, 153, .45); }
     /* Foto: oben rechts das Auge – die Zuordnung ein- und ausblenden */
     .foto-rahmen { position: relative; }
     .foto-auge {
@@ -119,7 +117,6 @@
         </div>
       </div>
       <div class="meine-hand" id="hand"></div>
-      <button class="btn-ghost btn-klein" type="button" id="alleStimmen" hidden>✓ Alle Karten stimmen</button>
       <div class="segmente" id="lage">
         <button type="button" data-lage="vorhand" class="aktiv">Ich sage an (darf schieben)</button>
         <button type="button" data-lage="geschoben">Partner hat geschoben</button>
@@ -159,6 +156,7 @@
   <script src="jass-vorlesen.js"></script>
   <script src="jass-erkennung.js"></script>
   <script src="jass-fotoprobe.js"></script>
+  <script src="jass-fotoansicht.js"></script>
   <script src="jass-verlauf.js"></script>
   <script src="jass-optimieren.js"></script>
   <script>
@@ -224,11 +222,6 @@
       const klasse = (k) => (unsicher.has(k) ? 'unsicher' : pruefen && bestaetigt(k) ? 'bestaetigt' : '');
       $('hand').innerHTML = sortiert.map((k) => `<button type="button" data-weg="${k}" class="${klasse(k)}" aria-label="${J.kartenName(k)}${unsicher.has(k) ? ' (unsicher erkannt)' : ''} ${pruefen ? 'prüfen' : 'entfernen'}">${K.svg(k)}</button>`).join('') + '<div class="leer"></div>'.repeat(9 - hand.length);
       $('zaehler').textContent = 'Deine Karten: ' + hand.length + ' von 9';
-      // Nach dem Foto: alle auf einmal bestätigen (nur bei voller Hand)
-      const offen = pruefen && probe.karten.some((x) => x.status === 'erkannt');
-      $('alleStimmen').hidden = !(pruefen && hand.length === 9);
-      $('alleStimmen').disabled = !offen;
-      $('alleStimmen').textContent = offen ? '✓ Alle Karten stimmen' : '✓ Alle Karten bestätigt';
       $('lage').querySelectorAll('button').forEach((b) => b.classList.toggle('aktiv', b.dataset.lage === lage));
       $('lage').hidden = !regeln.schieben;
     }
@@ -423,28 +416,7 @@
     // Foto zeichnen, mit den Fundstellen der Karten: dunkel = sicher erkannt,
     // gelb = unsicher, grün = bestätigt oder ersetzt (mit der richtigen Karte).
     function zeichneFoto(bild, marken) {
-      const c = $('foto');
-      const bw = bild.naturalWidth || bild.width, bh = bild.naturalHeight || bild.height;
-      const s = Math.min(1, 1100 / Math.max(bw, bh));
-      c.width = Math.round(bw * s); c.height = Math.round(bh * s);
-      const ctx = c.getContext('2d');
-      ctx.drawImage(bild, 0, 0, c.width, c.height);
-      const r = Math.max(14, c.width / 28);
-      ctx.font = `800 ${Math.round(r * 0.9)}px system-ui, sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const FARBE = { sicher: ['rgba(15, 23, 42, .85)', '#fff'], unsicher: ['rgba(251, 191, 36, .95)', '#111827'], ok: ['rgba(22, 163, 74, .92)', '#fff'] };
-      for (const m of markenSichtbar ? marken || [] : []) {
-        const x = m.x * c.width, y = m.y * c.height;
-        const name = (m.art === 'ok' ? '✓ ' : '') + J.kurzName(m.karte);
-        const breit = Math.max(r * 2.2, ctx.measureText(name).width + r);
-        const [grund, schrift] = FARBE[m.art] || FARBE.sicher;
-        ctx.fillStyle = grund;
-        ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x - breit / 2, y - r * 0.75, breit, r * 1.5, r * 0.5); else ctx.rect(x - breit / 2, y - r * 0.75, breit, r * 1.5);
-        ctx.fill();
-        ctx.fillStyle = schrift;
-        ctx.fillText(name, x, y + 1);
-      }
+      window.JassFotoAnsicht.zeichne($('foto'), bild, marken, { sichtbar: markenSichtbar });
     }
     // Die Marken aus der Probe: an der Fundstelle steht die Karte, die jetzt gilt.
     function fotoMarken() {
@@ -508,17 +480,7 @@
     const probeBilder = new Map();   // id → { bild, breite, hoehe }, bis es oben ist
     let probeUhr = null;
     // Das Foto für die Datenbank: JPEG, lange Seite höchstens 1280 Pixel.
-    function bildDaten(bild) {
-      const bw = bild.naturalWidth || bild.width, bh = bild.naturalHeight || bild.height;
-      if (!bw || !bh) return null;
-      const s = Math.min(1, 1280 / Math.max(bw, bh));
-      const c = document.createElement('canvas');
-      c.width = Math.round(bw * s); c.height = Math.round(bh * s);
-      c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
-      let url = c.toDataURL('image/jpeg', 0.85);
-      if (url.length > 2900000) url = c.toDataURL('image/jpeg', 0.6);
-      return url.startsWith('data:image/jpeg') && url.length <= 2900000 ? { bild: url, breite: c.width, hoehe: c.height } : null;
-    }
+    const bildDaten = (bild) => window.JassFotoAnsicht.bildDaten(bild, 1280);
     function sendeProbe(p) {
       if (!p) return;
       const K2 = window.JassKonto;
@@ -534,16 +496,6 @@
       clearTimeout(probeUhr);
       probeUhr = setTimeout(() => { probeUhr = null; sendeProbe(p); }, 2500);
     }
-    // «Alle Karten stimmen»: alles, was noch nicht geprüft ist, bestätigen –
-    // ersetzte Karten bleiben als ersetzt festgehalten.
-    $('alleStimmen').addEventListener('click', () => {
-      if (!fotoModus()) return;
-      P.alleBestaetigen(probe);
-      unsicher = new Set();
-      probeGeaendert();
-      zeichneHand();
-    });
-
     // Das Auge (oder ein Tipp aufs Foto): die Zuordnung ausblenden, um die
     // Karten darunter zu sehen – und wieder einblenden.
     const AUGE_AUF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
