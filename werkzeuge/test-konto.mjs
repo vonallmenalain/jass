@@ -207,6 +207,13 @@ await a.click('[data-ansicht="partien"]');
 const partien = await a.$$eval('.eintrag', (l) => l.length);
 assert.equal(partien, 3, 'drei Partien (A, B im Konto, C)');
 await a.screenshot({ path: path.join(BILDER, '7-admin-partien.png'), fullPage: true });
+// Alle Partien herunterladen (für werkzeuge/partien-auswerten.js)
+const [laden] = await Promise.all([a.waitForEvent('download'), a.click('#partienLaden')]);
+const exportiert = JSON.parse(fs.readFileSync(await laden.path(), 'utf8'));
+assert.equal(exportiert.length, 3, 'drei Partien in der Datei');
+assert.ok(exportiert.every((p) => p.format === 'jass-partie' && p.herkunft && p.herkunft.uid), 'mit Herkunft');
+assert.ok(exportiert.some((p) => p.herkunft.konto === 'mia@beispiel.ch'));
+console.log('Admin lädt alle Partien herunter');
 await a.click('[data-ansicht="markierungen"]');
 await a.click('.eintrag >> text=Clara spielt komisch');
 await a.waitForSelector('.stich-zeile.offen');

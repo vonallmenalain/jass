@@ -176,11 +176,14 @@
           : '<p class="muted">Keine Markierungen.</p>';
       } else if (ansicht === 'partien') {
         const l = partien.filter(passt);
-        liste = l.length ? l.slice(0, anzahl).map((e) => `<a class="eintrag" href="${link(e)}">
+        liste = (l.length ? `<div class="panel stack">
+            <button class="btn btn-klein" type="button" id="partienLaden" style="align-self:flex-start">⬇︎ ${l.length} ${l.length === 1 ? 'Partie' : 'Partien'} herunterladen</button>
+            <p class="muted klein">Alle Partien dieser Auswahl in einer Datei – für <code>werkzeuge/partien-auswerten.js</code> (Mensch gegen Computer, siehe werkzeuge/AUSWERTUNG.md). Die Datei lässt sich auch unter «Gespielte Partien → Datei öffnen» anschauen.</p>
+          </div>` : '') + (l.length ? l.slice(0, anzahl).map((e) => `<a class="eintrag" href="${link(e)}">
             <span class="kopf"><span class="wer">${esc(wer(e.uid))}</span><span>${esc(datum(e.zeit))}${e.ende ? '' : ' · läuft'}</span></span>
             <span class="text">${art(e)}${esc(e.titel || '')}${e.quelle !== 'trainer' && e.runden ? ' · ' + e.runden + (e.runden === 1 ? ' Runde' : ' Runden') : ''}${e.n ? ' · 🚩 ' + e.n : ''}</span>
           </a>`).join('') + (l.length > anzahl ? '<button class="btn-ghost btn-voll" type="button" id="mehr">Mehr zeigen</button>' : '')
-          : '<p class="muted">Keine Partien.</p>';
+          : '<p class="muted">Keine Partien.</p>');
       } else if (ansicht === 'fotos') {
         const l = fotosGefiltert();
         const z = { alle: fotos.length, korrekt: fotos.filter((f) => f.status === 'korrekt').length, angepasst: fotos.filter((f) => f.status === 'angepasst').length };
@@ -226,6 +229,7 @@
       if ($('mehr')) $('mehr').addEventListener('click', () => { anzahl += 100; zeichne(); });
       if ($('fotoFilter')) $('fotoFilter').addEventListener('click', (e) => { const b = e.target.closest('[data-foto-filter]'); if (!b) return; fotoFilter = b.dataset.fotoFilter; anzahl = 100; zeichne(); });
       if ($('fotosLaden')) $('fotosLaden').addEventListener('click', () => fotosHerunterladen($('fotosLaden')));
+      if ($('partienLaden')) $('partienLaden').addEventListener('click', () => partienHerunterladen($('partienLaden')));
       document.querySelectorAll('[data-foto]').forEach((el) => {
         el.addEventListener('click', (e) => {
           if (e.target.closest('.foto-details')) return;
@@ -235,6 +239,32 @@
         });
         if (offeneFotos.has(el.dataset.foto)) zeichneFoto(el);
       });
+    }
+
+    // Alle Partien der Auswahl (Quelle, Suche) in eine Datei – mit dem Konto,
+    // aus dem sie kommt (herkunft), damit die Auswertung zur Stelle verlinkt.
+    async function partienHerunterladen(knopf) {
+      const l = partien.filter(passt);
+      const text = knopf.textContent;
+      knopf.disabled = true;
+      const aus = [];
+      for (let i = 0; i < l.length; i++) {
+        knopf.textContent = `Lade ${i + 1} von ${l.length} …`;
+        try {
+          const p = await K.partieLaden(l[i].uid, l[i].id);
+          if (p) aus.push(Object.assign(p, { herkunft: { uid: l[i].uid, konto: wer(l[i].uid) } }));
+        } catch (x) { /* fehlt oder kaputt */ }
+      }
+      const d = new Date();
+      const zwei = (n) => String(n).padStart(2, '0');
+      const datei = new File([JSON.stringify(aus)], `jass-partien-${quelle}-${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}.json`, { type: 'application/json' });
+      const url = URL.createObjectURL(datei);
+      const a = document.createElement('a');
+      a.href = url; a.download = datei.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      knopf.textContent = text;
+      knopf.disabled = false;
     }
 
     // ---------------------------------------------- Fotos (Trumpf-Helfer)

@@ -3,3 +3,8 @@ node_modules/
 .firebase/
 bilder-online/
 bilder-konto/
+# Exporte aus dem Admin-Bereich und Auswertungen: Daten von Mitspielern – nie ins Repo
+auswertung/
+jass-partien-*.json
+jass-fotos-*.json
+echte-fotos/
