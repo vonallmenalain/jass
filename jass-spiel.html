@@ -523,13 +523,15 @@
         if (h && gleicheHand(h.hand) && Array.isArray(h.werte)) { info.werte = h.werte; info.n = h.n; }
         return info;
       }
+      // Der Trainer merkt sich die Hand, die ausgespielt wird (früher lag
+      // hier eine ganze Serie { haende, nr, laenge }).
       const serie = E.lese('jass-trainer-serie');
-      const h = serie && serie.haende && serie.haende[serie.nr];
-      const gleich = h && h.hand && h.hand.length === 9 && h.hand.slice().sort().join() === hand.slice().sort().join();
+      const alt = !!(serie && serie.haende);
+      const h = alt ? serie.haende[serie.nr] : serie;
+      const gleich = h && h.hand && gleicheHand(h.hand);
       const info = { geschoben: !!geschoben };
-      if (!gleich || !h.liste) return info;
-      info.nr = serie.nr + 1;
-      info.laenge = serie.laenge;
+      if (!gleich || !Array.isArray(h.liste) || !h.liste.length) return info;
+      if (alt) { info.nr = serie.nr + 1; info.laenge = serie.laenge; }
       info.wahl = h.wahl;
       info.n = h.liste[0] && h.liste[0].n;
       info.werte = h.liste.map((x) => ({ c: x.code, p: Math.round(x.punkte * 10) / 10 }));
