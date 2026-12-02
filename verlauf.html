@@ -67,6 +67,12 @@
     .grund .annahme { margin-top: 4px; }
     .knopf-reihe { display: flex; flex-wrap: wrap; gap: 6px; }
     .drei-werte.zwei-werte { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Umschalten: mein Lauf ↔ optimierter Lauf */
+    .drei-werte > button.lauf-wahl.aktiv { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: rgba(254, 121, 113, .12); }
+    .drei-werte .zeigt { color: var(--accent); font-weight: 800; }
+    .lauf-banner { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--accent); background: rgba(254, 121, 113, .1); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.4; }
+    .panel.stiche-optimiert { border-color: var(--accent); }
+    .stiche-optimiert .stich-zeile { border-color: rgba(254, 121, 113, .45); background: rgba(254, 121, 113, .05); }
     .analyse { border: 1px solid rgba(250, 204, 21, .4); background: rgba(250, 204, 21, .07); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
     .analyse-kopf { font-weight: 800; font-size: 13px; }
     .analyse-kopf small { font-weight: 600; color: var(--muted); }
@@ -384,14 +390,18 @@
       }).join('');
       const haende = [0, 2, 1, 3].map((s) => `<div class="hand-zeile"><div class="wer">${name(s)}<small>${s % 2 === 0 ? 'Team A' : 'Team B'}${s === r.ansager ? ' · Vorhand' : ''}</small></div>
         <div class="hand-karten">${J.sortiereHand(r.haende[s], code).map((k) => mini(k, code)).join('')}</div></div>`).join('');
+      // Welcher Lauf: der eigene oder der optimierte (Computer auf allen Plätzen).
+      const opt = optimierbar(p, r) && zeigtOptimiert(p, r);
+      const o = opt ? p.optimiertRunden[r.nr] : null;
       // Die Züge in Stiche teilen und die Stiche mit der Engine nachrechnen.
       const stiche = [];
-      for (const z of r.zuege) {
+      for (const z of (opt ? o.zuege : r.zuege)) {
         if (!stiche[z.stich]) stiche[z.stich] = [];
         stiche[z.stich].push(z);
       }
       const notizen = (p.notizen || []).filter((n) => n.runde === r.nr);
       const sticheHtml = stiche.map((zuege, i) => {
+        if (opt) return optStichHtml(zuege, i);
         if (!zuege) return '';
         const eff = code ? J.effModus(code, i) : J.EFF_OBE;
         const karten = zuege.map((z) => z.k);
@@ -424,8 +434,31 @@
             <div class="knopf-reihe">${knoepfe}${p.optimiertVon || fremd ? '' : `<button class="btn-ghost btn-klein" type="button" data-markieren="${i}">🚩 Markieren</button>`}</div></div>
         </div>`;
       }).join('');
+      // Ein Stich des optimierten Laufs: Karten und die Gedanken des Computers,
+      // ohne Markieren und Analysieren (die gehören zum eigenen Lauf).
+      function optStichHtml(zuege, i) {
+        const eff = code ? J.effModus(code, i) : J.EFF_OBE;
+        const karten = zuege.map((z) => z.k);
+        const fertig = karten.length === 4;
+        const gi = fertig ? J.gewinnerIndex(karten, eff) : -1;
+        let punkte = fertig ? J.stichPunkte(karten, eff) : 0;
+        if (fertig && i === 8) punkte += J.regelnMitStandard(p.regeln).letzterStich;
+        const gruende = zuege.map((z) => {
+          const werte = z.werte && z.werte.length > 1 ? `<div class="werte">Durchgerechnet (Ø Punkte Vorsprung): ${z.werte.map((w) => esc(J.kurzName(w.k)) + ' ' + w.w).join(' · ')}</div>` : '';
+          const annahmen = V.annahmenText(z, (s) => p.spieler[s].name, code).map((t) => `<div class="annahme">${esc(t)}</div>`).join('');
+          return `<div class="grund"><b>${name(z.s)}</b> 🤖 spielt ${esc(J.kartenName(z.k, code))}${z.grund ? '<br>' + esc(V.ichForm(z.grund)) : ''}${annahmen}${werte}</div>`;
+        }).join('');
+        return `<div class="stich-zeile" data-stich="${i}">
+          <div class="stich-kopf"><b>Stich ${i + 1} · optimiert</b><span>${fertig ? name(zuege[gi].s) + ' · ' + punkte + ' Punkte' : 'nicht fertig'}</span></div>
+          <div class="stich-karten">${zuege.map((z, j) => `<figure class="${j === gi ? 'sieger' : ''}">${mini(z.k, code)}<figcaption>${name(z.s)}</figcaption></figure>`).join('')}</div>
+          <div class="gruende">${gruende}</div>
+        </div>`;
+      }
       const ab = r.abrechnung;
       const titel = code ? J.MODI[code].lang : 'keine Ansage';
+      const t = ichTeam(p);
+      const banner = opt ? `<div class="lauf-banner"><span>🤖 <b>Optimierter Lauf</b> – nicht deine Stiche: Der Computer spielt dieselben Karten mit derselben Ansage auf allen vier Plätzen. Dieser Durchgang: <b>${o.abrechnung ? o.abrechnung.total[t] : o.beispiel}</b> Punkte für ${esc(teamName(p, t))}${o.laeufe && o.laeufe.length > 1 ? ` (Schnitt aus ${o.laeufe.length}: ${o.punkte[t]})` : ''}.</span>
+          <button class="btn-ghost btn-klein" type="button" data-lauf="gespielt" data-lauf-runde="${r.nr}" style="align-self:flex-start">← Meine Stiche zeigen</button></div>` : '';
       return `<div class="panel stack">
           <h2>Runde ${r.nr + 1} · ${esc(titel)}</h2>
           ${ab ? `<p class="muted">Ergebnis: ${esc(teamName(p, 0))} ${ab.total[0]} · ${esc(teamName(p, 1))} ${ab.total[1]}</p>` : ''}
@@ -434,7 +467,7 @@
           ${notizen.filter((n) => n.stich == null).map((n) => `<div class="notiz">🚩 ${esc(n.text)}</div>`).join('')}
         </div>
         <div class="panel stack"><h3>Karten zu Beginn</h3>${haende}</div>
-        <div class="panel stack" data-stiche><h3>Stiche</h3>${sticheHtml || '<span class="muted">–</span>'}</div>`;
+        <div class="panel stack ${opt ? 'stiche-optimiert' : ''}" data-stiche><h3>${opt ? 'Stiche · optimierter Lauf' : 'Stiche'}</h3>${banner}${sticheHtml || '<span class="muted">–</span>'}</div>`;
     }
 
     function verbinde() {
@@ -473,6 +506,9 @@
     const optimierbar = (p, r) => V.quelleVon(p) === 'spiel' && !p.optimiertVon && !!r.abrechnung
       && (r.ansagen || []).some((a) => a.wahl !== 'SCHIEBEN') && (r.zuege || []).length === 36;
     const optimierenLaeuft = new Map();   // «id|nr» → Anteil 0..1
+    // Welcher Lauf unten bei den Stichen steht: «id|nr» → 'optimiert' (sonst der eigene)
+    const laufAnsicht = new Map();
+    const zeigtOptimiert = (p, r) => laufAnsicht.get(p.id + '|' + r.nr) === 'optimiert' && !!(p.optimiertRunden || {})[r.nr];
     // Das eigene Team: 0 gegen den Computer, online je nach Platz (p.ich).
     const ichTeam = (p) => (p.ich || 0) % 2;
     const optimierenTiefe = (p) => (p.rechnen && B.rechentiefe(p.rechnen) ? p.rechnen : 'maximal');
@@ -485,17 +521,21 @@
       const gespielt = r.abrechnung.total[t];
       const o = (p.optimiertRunden || {})[r.nr];
       const lauf = optimierenLaeuft.get(p.id + '|' + r.nr);
+      const opt = zeigtOptimiert(p, r);
       let feld;
+      let eigenes = `<div><span>Gespielt</span><b>${gespielt}</b></div>`;
       if (o) {
-        feld = `<button type="button" class="optimiert" data-optimiert-runde="${r.nr}" aria-label="So spielt der Computer"><span>Optimiert ›</span><b>${o.punkte[t]}</b>${o.laeufe && o.laeufe.length > 1 ? `<small>${o.minMax ? o.minMax[t][0] + '–' + o.minMax[t][1] : o.min + '–' + o.max}</small>` : ''}</button>`;
+        // Beide Felder schalten um, welcher Lauf unten bei den Stichen steht.
+        eigenes = `<button type="button" class="lauf-wahl ${opt ? '' : 'aktiv'}" data-lauf="gespielt" data-lauf-runde="${r.nr}" aria-pressed="${!opt}"><span>Gespielt</span><b>${gespielt}</b>${opt ? '' : '<small class="zeigt">unten gezeigt</small>'}</button>`;
+        feld = `<button type="button" class="optimiert lauf-wahl ${opt ? 'aktiv' : ''}" data-lauf="optimiert" data-lauf-runde="${r.nr}" aria-pressed="${opt}"><span>Optimiert</span><b>${o.punkte[t]}</b>${opt ? '<small class="zeigt">unten gezeigt</small>' : o.laeufe && o.laeufe.length > 1 ? `<small>${o.minMax ? o.minMax[t][0] + '–' + o.minMax[t][1] : o.min + '–' + o.max}</small>` : ''}</button>`;
       } else if (lauf != null) {
         feld = `<div class="optimiert"><span>Optimiert</span><b class="rechnet">…</b><i class="fortschritt"><i style="width:${Math.round(100 * lauf)}%"></i></i></div>`;
       } else {
         feld = `<div class="optimiert"><span>Optimiert</span><button class="btn btn-klein" type="button" data-optimieren-runde="${r.nr}">Optimieren</button></div>`;
       }
-      const satz = o ? vergleichSatz(o.punkte[t] - gespielt)
+      const satz = o ? vergleichSatz(o.punkte[t] - gespielt) + (opt ? ' Unten steht jetzt der optimierte Lauf – «Gespielt» zeigt wieder deine Stiche.' : ' Tippe auf «Optimiert», um unten die Stiche des Computers zu sehen.')
         : lauf != null ? `Der Computer spielt deine Runde ${O.DURCHGAENGE}-mal durch (Rechentiefe ${esc(optimierenTiefe(p))}) – das dauert ein paar Minuten.` : '';
-      return `<div class="drei-werte zwei-werte"><div><span>Gespielt</span><b>${gespielt}</b></div>${feld}</div>${satz ? `<p class="muted klein">${satz}</p>` : ''}`;
+      return `<div class="drei-werte zwei-werte">${eigenes}${feld}</div>${satz ? `<p class="muted klein">${satz}</p>` : ''}`;
     }
 
     function partieOptimiertHtml(p) {
@@ -549,21 +589,20 @@
       for (const r of p.runden.filter((x) => optimierbar(p, x))) await optimiereRunde(p, r.nr);
     }
 
-    // Der typische Durchgang des Computers für eine Runde – wie im Training.
-    function zeigeRundeOptimiert(p, nr) {
-      const i = p.runden.findIndex((r) => r.nr === nr);
-      if (i < 0 || !(p.optimiertRunden || {})[nr]) return;
-      partieAlsSchritt(p);
-      ansichtScroll = window.scrollY;
-      history.pushState({ ansicht: gespeichert ? p.id : 'datei', optimiert: true, runde: i }, '');
-      if (!gespeichert) dateiPartie = p;
-      oeffne(O.alsPartie(p, i), false);
+    // Unten bei den Stichen den eigenen oder den optimierten Lauf zeigen –
+    // in derselben Ansicht, an derselben Stelle der Seite.
+    function zeigeLauf(p, nr, welcher) {
+      const schluessel = p.id + '|' + nr;
+      if (welcher === 'optimiert') laufAnsicht.set(schluessel, 'optimiert'); else laufAnsicht.delete(schluessel);
+      const y = window.scrollY;
+      zeichneAnsicht();
+      window.scrollTo(0, y);
     }
 
     function verbindeOptimieren() {
       const a = $('ansicht');
       a.querySelectorAll('[data-optimieren-runde]').forEach((b) => { b.onclick = () => optimiereRunde(partie, Number(b.dataset.optimierenRunde)); });
-      a.querySelectorAll('[data-optimiert-runde]').forEach((b) => { b.onclick = () => zeigeRundeOptimiert(partie, Number(b.dataset.optimiertRunde)); });
+      a.querySelectorAll('[data-lauf]').forEach((b) => { b.onclick = () => zeigeLauf(partie, Number(b.dataset.laufRunde), b.dataset.lauf); });
       a.querySelectorAll('[data-alle-optimieren]').forEach((b) => { b.onclick = () => alleOptimieren(partie); });
     }
 
