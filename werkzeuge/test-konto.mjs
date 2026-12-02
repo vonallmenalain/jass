@@ -107,6 +107,13 @@ await a.evaluate(() => {
   return window.JassKonto.abgleichen();
 });
 assert.equal(typeof await lies(`trainer/${uidA}/hA1`), 'string');
+// und eine im Trumpf-Helfer (vom Foto)
+await a.evaluate(() => {
+  const e = { id: 'fA1', zeit: Date.now(), hand: [12, 11, 20, 22, 10, 30, 35, 28, 19], lage: 'vorhand', schieben: true, quelle: 'foto', werte: [{ c: 'T1', p: 90 }, { c: 'OBE', p: 70 }], n: 200, ausgespielt: null };
+  localStorage.setItem('jass-helfer-historie-v1', JSON.stringify([e]));
+  return window.JassKonto.abgleichen();
+});
+assert.equal(JSON.parse(await lies(`helfer/${uidA}/fA1`)).quelle, 'foto');
 await a.screenshot({ path: path.join(BILDER, '3-konto-angemeldet.png'), fullPage: true });
 
 // --- Gerät B: anonym spielen, dann mit demselben Konto anmelden
@@ -128,6 +135,10 @@ await b.click('[data-konto-id="pA1"]');
 await b.waitForSelector('.stich-zeile');
 assert.ok(await b.evaluate(() => !!window.JassVerlauf.lade('pA1')), 'Partie auf B abgelegt');
 console.log('B öffnet die Partie von A');
+// die Helfer-Hand von A steht auch auf B in der Liste
+await b.goto(BASIS + 'trumpf-helfer.html?historie=1');
+await b.waitForSelector('.historie-zeile[data-historie="fA1"][data-quelle="foto"]', { timeout: 30000 });
+console.log('B sieht die Helfer-Hand von A (Foto)');
 
 // --- Gerät C: anonym, mit Markierung
 const c = await geraet('C');

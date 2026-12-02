@@ -63,6 +63,24 @@
     .empfehlung .farbzeichen { width: 26px; height: 26px; background: #fffdf8; border-radius: 8px; padding: 3px; }
     .balken-leer { width: 100%; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); overflow: hidden; }
     .balken-voll { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+    /* History: angeschaute Hände (Zufall, Foto, eingetippt) */
+    .historie-liste { display: flex; flex-direction: column; gap: 8px; }
+    .historie-zeile {
+      display: flex; flex-direction: column; gap: 6px; text-align: left; width: 100%;
+      padding: 8px 10px; border-radius: 14px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04); color: var(--text); font: inherit; cursor: pointer;
+    }
+    .historie-zeile:active { transform: scale(.99); }
+    .historie-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+    .historie-karten { display: flex; }
+    .historie-karten .karte { flex: 0 0 calc(100% / 6.6); }
+    .historie-karten .karte + .karte { margin-left: calc(-100% / 6.6 * 0.3); }
+    .historie-karten .karte svg { display: block; width: 100%; height: auto; }
+    .historie-wahl { font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+    .historie-wahl .farbzeichen { width: 18px; height: 18px; vertical-align: -3px; background: #fffdf8; border-radius: 5px; padding: 2px; }
+    .quelle-marke { border-radius: 999px; padding: 2px 8px; font-weight: 700; font-size: 12px; color: var(--text); background: rgba(255,255,255,.08); white-space: nowrap; }
+    #historieFilter button .zahl { opacity: .7; font-weight: 600; margin-left: 2px; }
   </style>
 </head>
 <body>
@@ -70,9 +88,11 @@
     <div class="topbar">
       <a class="icon-btn" href="index.html" aria-label="Zurück">←</a>
       <div class="topbar-titel"><span class="eyebrow">Jass Training</span><h1>Trumpf-Helfer</h1></div>
+      <button class="icon-btn" type="button" id="historieKopf" aria-label="Angeschaute Hände">📜</button>
       <button class="icon-btn" type="button" id="einstellungenBtn" aria-label="Einstellungen">⚙</button>
     </div>
 
+    <section class="stack" id="haupt" style="gap:14px">
     <div class="panel stack">
       <div class="reihe" style="justify-content:space-between">
         <h2 id="zaehler">Deine Karten: 0 von 9</h2>
@@ -100,6 +120,11 @@
       <h3>Karten antippen</h3>
       <div class="auswahl" id="auswahl"></div>
     </div>
+    <button class="btn-ghost btn-voll" type="button" id="historieBtn">📜 Angeschaute Hände</button>
+    </section>
+
+    <!-- History: die angeschauten Hände, nach Quelle gefiltert -->
+    <section class="panel stack" id="historie" hidden></section>
   </div>
 
   <div class="dialog-hinten" id="dialog"><div class="dialog" id="dialogInhalt" role="dialog" aria-modal="true"></div></div>
@@ -136,7 +161,13 @@
     let lage = gemerkt.lage === 'geschoben' ? 'geschoben' : 'vorhand';
     let rechnung = 0;
     let verdeckt = false;   // nach «Zufall»: Vorschlag erst auf Knopfdruck
-    const merke = () => E.schreibe(KEY, { hand, lage });
+    // Woher die Karten kommen (für die History) und welcher Eintrag der
+    // History zu dieser Hand gehört.
+    const QUELLEN = { zufall: '🎲 Zufall', foto: '📷 Foto', eingetippt: '✍️ Eingetippt' };
+    let quelle = QUELLEN[gemerkt.quelle] ? gemerkt.quelle : 'eingetippt';
+    let eintragId = typeof gemerkt.eintragId === 'string' ? gemerkt.eintragId : null;
+    let korrektur = false;  // nach dem Foto: Antippen korrigiert dieselbe Hand
+    const merke = () => E.schreibe(KEY, { hand, lage, quelle, eintragId });
     // Die zuletzt errechnete Liste – beim Zurückkommen vom Ausspielen nicht
     // neu rechnen, damit der Vergleich zum selben Schnitt passt.
     const gleicheHand = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.slice().sort().join() === b.slice().sort().join();
@@ -194,6 +225,7 @@
       const k = Number(b.dataset.karte);
       hand = hand.includes(k) ? hand.filter((x) => x !== k) : hand.concat(k);
       verdeckt = false;
+      vonHandGeaendert();
       alles();
     });
     $('hand').addEventListener('click', (e) => {
@@ -201,14 +233,23 @@
       if (!b) return;
       hand = hand.filter((x) => x !== Number(b.dataset.weg));
       verdeckt = false;
+      vonHandGeaendert();
       alles();
     });
-    $('leeren').addEventListener('click', () => { hand = []; verdeckt = false; alles(); });
+    // Von Hand geändert: eine neue, selbst eingetippte Hand – ausser man
+    // korrigiert gerade, was das Foto erkannt hat.
+    function vonHandGeaendert() {
+      if (korrektur) return;
+      quelle = 'eingetippt';
+      eintragId = null;
+    }
+    $('leeren').addEventListener('click', () => { hand = []; verdeckt = false; quelle = 'eingetippt'; eintragId = null; korrektur = false; alles(); });
     // Neun zufällige Karten – der Computer rechnet gleich, sein Vorschlag
     // bleibt aber verdeckt (verdeckt): zuerst selbst überlegen, dann aufdecken.
     $('zufall').addEventListener('click', () => {
       hand = J.mische(Array.from({ length: 36 }, (_, k) => k), Math.random).slice(0, 9);
       verdeckt = true;
+      quelle = 'zufall'; eintragId = null; korrektur = false;
       alles();
       $('hand').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -287,7 +328,8 @@
     }
 
     function zeigeErgebnis(liste) {
-      E.schreibe(KEY, { hand, lage, werte: liste.map((x) => ({ c: x.code, p: Math.round(x.punkte * 10) / 10 })), n: liste[0].n });
+      merkeInHistorie(liste);
+      E.schreibe(KEY, { hand, lage, quelle, eintragId, werte: liste.map((x) => ({ c: x.code, p: Math.round(x.punkte * 10) / 10 })), n: liste[0].n });
       if (verdeckt) {
         $('ergebnis').hidden = false;
         $('ergebnis').innerHTML = `<p class="muted" style="text-align:center">Was würdest du ansagen?</p>
@@ -372,6 +414,7 @@
         hand = r.karten.map((k) => k.karte);
         unsicher = new Set(r.karten.filter((k) => k.wert < R.SICHER).map((k) => k.karte));
         gemerkteListe = null;
+        quelle = 'foto'; eintragId = null; korrektur = true; verdeckt = false;
         alles();
         fotoText(S.fotoErkannt(unsicher.size > 0), false);
       } catch (x) {
@@ -379,6 +422,204 @@
         console.warn(x);
         fotoText([S.FOTO_FEHLER], false);
       }
+    });
+
+    // ------------------------------------------------------- History
+    // Jede durchgerechnete Hand landet in der Liste (neueste zuerst): woher
+    // die Karten kamen (Zufall, Foto, eingetippt), die Lage und die
+    // errechneten Ansagen – und was beim Ausspielen herauskam. Mit Konto
+    // auch auf den anderen Geräten (jass-konto.js).
+    const KEY_HISTORIE = 'jass-helfer-historie-v1';
+    const HISTORIE_MAX = 300;
+    const neueId = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    const quelleVon = (e) => (QUELLEN[e.quelle] ? e.quelle : 'eingetippt');
+    function historie() {
+      const l = E.lese(KEY_HISTORIE);
+      return Array.isArray(l) ? l.filter((x) => x && x.id && Array.isArray(x.hand) && x.hand.length === 9 && Array.isArray(x.werte) && x.werte.length) : [];
+    }
+    function merkeInHistorie(liste) {
+      if (hand.length !== 9 || !liste || !liste.length) return;
+      const l = historie();
+      const eintrag = {
+        hand: hand.slice(), lage, schieben: !!regeln.schieben, quelle,
+        werte: liste.map((x) => ({ c: x.code, p: Math.round(x.punkte * 10) / 10 })), n: liste[0].n || 0,
+        ausgespielt: ausgespielt ? {
+          punkte: ausgespielt.punkte, code: ausgespielt.code, geschoben: !!ausgespielt.geschoben,
+          vorhand: ausgespielt.vorhand, partieId: ausgespielt.partieId || null, lage: ausgespielt.lage || lage,
+        } : null,
+      };
+      const i = eintragId ? l.findIndex((x) => x.id === eintragId) : -1;
+      if (i >= 0) {
+        // Dieselbe Hand (andere Lage, neue Regeln, ausgespielt oder nach dem
+        // Foto korrigiert): den Eintrag ersetzen, er behält Platz und Zeit.
+        const alt = l[i];
+        if (!eintrag.ausgespielt && alt.ausgespielt && gleicheHand(alt.hand, hand)) eintrag.ausgespielt = alt.ausgespielt;
+        const neu = Object.assign({ id: alt.id, zeit: alt.zeit }, eintrag);
+        if (JSON.stringify(neu) === JSON.stringify(alt)) return;
+        l[i] = neu;
+      } else {
+        eintragId = neueId();
+        l.unshift(Object.assign({ id: eintragId, zeit: Date.now() }, eintrag));
+      }
+      E.schreibe(KEY_HISTORIE, l.slice(0, HISTORIE_MAX));
+      window.dispatchEvent(new CustomEvent('jass-helfer-gespeichert', { detail: { id: eintragId } }));
+    }
+
+    // Mit Konto: die Hände von anderen Geräten dazunehmen.
+    window.addEventListener('jass-konto', (ev) => {
+      const z = ev.detail || {};
+      if (!z.uid || z.anonym || !window.JassKonto || !window.JassKonto.helferHolen) return;
+      window.JassKonto.helferHolen().then((oben) => {
+        const l = historie();
+        const da = new Set(l.map((x) => x.id));
+        const neu = oben.filter((x) => x && x.id && Array.isArray(x.hand) && x.hand.length === 9 && Array.isArray(x.werte) && x.werte.length && !da.has(x.id));
+        if (!neu.length) return;
+        E.schreibe(KEY_HISTORIE, l.concat(neu).sort((a, b) => (b.zeit || 0) - (a.zeit || 0)).slice(0, HISTORIE_MAX));
+        if (!$('historie').hidden) zeigeHistorie();
+      }).catch(() => {});
+    });
+
+    function kurz(code) {
+      if (code === 'SCHIEBEN') return '↔ Schieben';
+      const m = J.MODI[code];
+      return m ? (m.trumpf >= 0 ? K.zeichen(m.trumpf) : esc(m.symbol || '')) + ' ' + esc(m.name) : esc(code);
+    }
+
+    let filter = 'alle';
+    let historieAnzahl = 30;
+    let listenScroll = 0;
+    let vorHistorie = null;   // der Helfer, wie er vor der Liste aussah
+    function zeigeHistorie(scroll) {
+      const alle = historie();
+      const zahl = { alle: alle.length, zufall: 0, foto: 0, eingetippt: 0 };
+      alle.forEach((x) => { zahl[quelleVon(x)]++; });
+      const l = filter === 'alle' ? alle : alle.filter((x) => quelleVon(x) === filter);
+      $('haupt').hidden = true;
+      const el = $('historie');
+      el.hidden = false;
+      const zeile = (e) => {
+        const beste = e.werte[0];
+        const code = beste.c !== 'SCHIEBEN' && J.MODI[beste.c] ? beste.c : null;
+        const T = code ? J.MODI[code].trumpf : -1;
+        const datum = new Date(e.zeit).toLocaleString('de-CH', { day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const q = quelleVon(e);
+        const wie = e.schieben === false ? 'ohne Schieben' : e.lage === 'geschoben' ? 'Partner hat geschoben' : 'Ich sage an';
+        return `<button type="button" class="historie-zeile" data-historie="${esc(e.id)}" data-quelle="${q}">
+          <span class="historie-kopf"><span>${esc(datum)} · ${wie}</span><span class="quelle-marke">${QUELLEN[q]}</span></span>
+          <span class="historie-karten">${J.sortiereHand(e.hand, code).map((k) => `<span class="karte">${K.svg(k, { trumpf: J.farbeVon(k) === T, code })}</span>`).join('')}</span>
+          <span class="historie-wahl"><span>Vorschlag: <b>${kurz(beste.c)}</b> · ${Math.round(beste.p)} Punkte</span>${e.ausgespielt ? `<span class="muted">ausgespielt: <b>${Math.round(e.ausgespielt.punkte)}</b></span>` : ''}</span>
+        </button>`;
+      };
+      const leer = !alle.length ? 'Noch keine Hand angeschaut. Sobald neun Karten durchgerechnet sind, steht die Hand hier.'
+        : 'Noch keine Hand aus dieser Quelle.';
+      el.innerHTML = `<div class="reihe" style="justify-content:space-between;align-items:baseline">
+          <h2>Angeschaute Hände</h2><span class="muted klein">${alle.length ? alle.length + (alle.length === 1 ? ' Hand' : ' Hände') : ''}</span></div>
+        <div class="segmente" id="historieFilter" role="group" aria-label="Nach Quelle filtern">${['alle', 'zufall', 'foto', 'eingetippt'].map((f) => `<button type="button" data-filter="${f}" class="${filter === f ? 'aktiv' : ''}" aria-pressed="${filter === f}">${f === 'alle' ? 'Alle' : QUELLEN[f]} <span class="zahl">${zahl[f]}</span></button>`).join('')}</div>
+        ${l.length ? `<div class="historie-liste">${l.slice(0, historieAnzahl).map(zeile).join('')}</div>` : `<p class="muted">${leer}</p>`}
+        ${l.length > historieAnzahl ? '<button class="btn-ghost btn-voll" type="button" id="historieMehr">Ältere zeigen</button>' : ''}
+        <button class="btn btn-voll" type="button" id="historieZurueck">🃏 ${vorHistorie ? 'Zurück zu den Karten' : 'Karten eingeben'}</button>
+        ${alle.length ? '<button class="btn-ghost btn-voll" type="button" id="historieLeeren">Liste leeren</button>' : ''}`;
+      $('historieFilter').addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-filter]');
+        if (!b || b.dataset.filter === filter) return;
+        filter = b.dataset.filter;
+        historieAnzahl = 30;
+        zeigeHistorie(0);
+      });
+      el.querySelectorAll('[data-historie]').forEach((b) => b.addEventListener('click', () => {
+        const e = historie().find((x) => x.id === b.dataset.historie);
+        if (!e) return;
+        listenScroll = window.scrollY;
+        history.pushState({ helfer: 'eintrag', id: e.id }, '');
+        oeffneEintrag(e);
+      }));
+      if ($('historieMehr')) $('historieMehr').addEventListener('click', () => { historieAnzahl += 30; zeigeHistorie(window.scrollY); });
+      $('historieZurueck').addEventListener('click', () => {
+        if (vorHistorie) { history.back(); return; }
+        history.pushState({ helfer: 'haupt' }, '');
+        zeigeHaupt();
+      });
+      if ($('historieLeeren')) $('historieLeeren').addEventListener('click', () => {
+        if (!confirm('Alle angeschauten Hände aus der Liste löschen?')) return;
+        E.schreibe(KEY_HISTORIE, []);
+        E.schreibe('jass-konto-helfer-leeren-v1', true);   // auch im Konto (jass-konto.js)
+        window.dispatchEvent(new CustomEvent('jass-helfer-gespeichert', { detail: {} }));
+        zeigeHistorie(0);
+      });
+      window.scrollTo({ top: scroll || 0 });
+    }
+
+    function zeigeHaupt() {
+      $('historie').hidden = true;
+      $('haupt').hidden = false;
+      window.scrollTo({ top: 0 });
+    }
+
+    // Eine Hand aus der Liste: Karten und Vorschlag wie damals, ohne neu zu rechnen.
+    function oeffneEintrag(e) {
+      hand = e.hand.slice();
+      lage = e.lage === 'geschoben' ? 'geschoben' : 'vorhand';
+      quelle = quelleVon(e);
+      eintragId = e.id;
+      korrektur = false;
+      verdeckt = false;
+      unsicher = new Set();
+      // der Vergleich passt nur zur Lage, in der ausgespielt wurde
+      ausgespielt = e.ausgespielt && (!e.ausgespielt.lage || e.ausgespielt.lage === lage) ? e.ausgespielt : null;
+      gemerkteListe = e.werte.map((w) => ({ code: w.c, punkte: w.p, n: e.n }));
+      $('fotoPanel').hidden = true;
+      zeigeHaupt();
+      alles();
+    }
+
+    // Zurück zum Helfer, wie er vor der Liste war.
+    function stelleWiederHer() {
+      const s = vorHistorie;
+      if (!s) { zeigeHaupt(); return; }
+      hand = s.hand.slice();
+      lage = s.lage;
+      quelle = s.quelle;
+      eintragId = s.eintragId;
+      korrektur = s.korrektur;
+      verdeckt = s.verdeckt;
+      unsicher = new Set(s.unsicher);
+      ausgespielt = s.ausgespielt;
+      gemerkteListe = s.werte ? s.werte.map((w) => ({ code: w.c, punkte: w.p, n: s.n })) : null;
+      $('fotoPanel').hidden = s.fotoVersteckt;
+      zeigeHaupt();
+      alles();
+    }
+
+    // Die Liste ist ein eigener Schritt: «Zurück» führt wieder zu den Karten.
+    function oeffneHistorie() {
+      const g = E.lese(KEY) || {};
+      vorHistorie = {
+        hand: hand.slice(), lage, quelle, eintragId, korrektur, verdeckt, unsicher: [...unsicher], ausgespielt,
+        werte: gleicheHand(g.hand, hand) && g.lage === lage && Array.isArray(g.werte) ? g.werte : null, n: g.n,
+        fotoVersteckt: $('fotoPanel').hidden,
+      };
+      filter = 'alle';
+      historieAnzahl = 30;
+      history.pushState({ helfer: 'historie' }, '');
+      zeigeHistorie(0);
+    }
+    $('historieBtn').addEventListener('click', oeffneHistorie);
+    $('historieKopf').addEventListener('click', () => { if ($('historie').hidden) oeffneHistorie(); });
+    window.addEventListener('popstate', (ev) => {
+      const st = ev.state || {};
+      if (st.helfer === 'historie') { zeigeHistorie(listenScroll); return; }
+      if (st.helfer === 'eintrag') {
+        const x = historie().find((y) => y.id === st.id);
+        if (x) { oeffneEintrag(x); return; }
+      }
+      if (!$('haupt').hidden) return;
+      stelleWiederHer();
+    });
+    // «←» oben: Schritte auf dieser Seite zuerst (Eintrag → Liste → Karten).
+    const zurueckKnopf = document.querySelector('.topbar a[aria-label="Zurück"]');
+    if (zurueckKnopf) zurueckKnopf.addEventListener('click', (ev) => {
+      const st = history.state || {};
+      if (st.helfer && !st.start) { ev.preventDefault(); history.back(); }
     });
 
     $('einstellungenBtn').addEventListener('click', () => {
@@ -392,6 +633,12 @@
     $('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) $('dialogOk').click(); });
 
     alles();
+    // ?historie=1 (aus dem Konto-Menü): gleich die angeschauten Hände –
+    // «Zurück» führt dann dorthin, woher man kam.
+    if (new URLSearchParams(location.search).has('historie')) {
+      history.replaceState({ helfer: 'historie', start: true }, '', location.pathname);
+      zeigeHistorie(0);
+    } else if ((history.state || {}).helfer === 'historie') zeigeHistorie(0);
   })();
   </script>
   <script type="module" src="jass-konto.js"></script>

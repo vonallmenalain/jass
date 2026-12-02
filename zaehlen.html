@@ -217,7 +217,7 @@
       if (neu) { einst.rekord = { richtig: serie.richtig, laenge: serie.laenge }; speichere(); }
       $('dialogInhalt').innerHTML = `<div class="ergebnis-titel" data-vorlesen>${serie.richtig === serie.laenge ? '🏆' : '⭐'} ${serie.richtig} von ${serie.laenge} richtig</div>
         ${neu ? '<p style="text-align:center;color:#ff9d96;font-weight:800">Neuer Rekord!</p>' : ''}
-        <button class="btn btn-voll" type="button" id="nochmal">Nochmals</button>
+        <button class="btn btn-voll" type="button" id="nochmal" data-dialog-zu>Nochmals</button>
         <a class="btn-ghost btn-voll" href="index.html">Andere Übung</a>`;
       $('dialogInhalt').querySelector('.ergebnis-titel').dataset.sprechen = JSON.stringify(S.zaehlenErgebnis(serie.richtig, serie.laenge, neu));
       $('dialog').classList.add('offen');
@@ -230,7 +230,7 @@
         <div><h3>Was üben?</h3>${s('modi.T', 'Trumpf', einst.modi.T)}${s('modi.OBE', 'Obenabe', einst.modi.OBE)}${s('modi.UNE', 'Undenufe', einst.modi.UNE)}${s('letzter', 'Manchmal den letzten Stich (+5)', einst.letzter)}</div>
         <div class="stack" style="gap:8px"><span>Karten pro Aufgabe</span><div class="segmente" data-seg="karten">${[[4, 'Ein Stich (4)'], [8, 'Zwei Stiche (8)']].map(([w, t]) => `<button type="button" data-w="${w}" class="${einst.karten === w ? 'aktiv' : ''}">${t}</button>`).join('')}</div></div>
         <div class="stack" style="gap:8px"><span>Aufgaben pro Serie</span><div class="segmente" data-seg="serie">${[5, 10, 20].map((w) => `<button type="button" data-w="${w}" class="${einst.serie === w ? 'aktiv' : ''}">${w}</button>`).join('')}</div></div>
-        <button class="btn btn-voll" type="button" id="fertig">Fertig – neue Serie</button>`;
+        <button class="btn btn-voll" type="button" id="fertig" data-dialog-zu>Fertig – neue Serie</button>`;
       $('dialog').classList.add('offen');
       $('dialogInhalt').querySelectorAll('[data-e]').forEach((el) => el.addEventListener('change', () => {
         const [a, b] = el.dataset.e.split('.');
