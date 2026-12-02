@@ -132,17 +132,26 @@ await a.click('#hand [data-weg="21"]');
 await a.click('#pruefAndere');
 await a.click('[data-ersatz="22"]');
 await a.waitForSelector('#hand [data-weg="22"]');
+// «Alle Karten stimmen»: die übrigen sieben gelten als bestätigt
+await a.click('#alleStimmen');
+await a.waitForSelector('#alleStimmen:disabled');
+assert.equal(await a.$$eval('#hand button.bestaetigt', (l) => l.length), 9, 'alle neun mit Häkchen');
+// Das Auge blendet die Zuordnung im Foto aus und wieder ein
+await a.click('#fotoAuge');
+assert.equal(await a.getAttribute('#fotoAuge', 'aria-pressed'), 'false');
+await a.click('#fotoAuge');
 let fotoId = null;
 await warteBis(async () => {
   const l = (await lies(`fotoLabels/${uidA}`)) || {};
   const [id, t] = Object.entries(l)[0] || [];
-  if (!t || JSON.parse(t).status !== 'angepasst') return false;
+  if (!t || JSON.parse(t).status !== 'angepasst' || !JSON.parse(t).geprueft) return false;
   fotoId = id;
   return true;
 }, 'Angaben zum Foto');
 const fotoLabel = JSON.parse(await lies(`fotoLabels/${uidA}/${fotoId}`));
 assert.deepEqual(fotoLabel.ersetzt, [[21, 22]]);
-assert.deepEqual(fotoLabel.bestaetigt, [0]);
+assert.deepEqual(fotoLabel.bestaetigt, [0, 1, 2, 9, 10, 11, 19, 20]);
+assert.equal(fotoLabel.geprueft, true);
 assert.ok(String((await lies(`fotos/${uidA}/${fotoId}`)).bild).startsWith('data:image/jpeg;base64,'), 'Foto als JPEG oben');
 console.log('Helfer: Foto und Korrekturen im Hintergrund gespeichert');
 await a.screenshot({ path: path.join(BILDER, '3-konto-angemeldet.png'), fullPage: true });
@@ -209,9 +218,11 @@ await a.waitForSelector('[data-ansicht="fotos"]');
 await a.click('[data-ansicht="fotos"]');
 await a.click('[data-foto-filter="angepasst"]');
 await a.waitForSelector('.foto-eintrag');
-assert.match(await a.textContent(".foto-eintrag"), /ersetzt: ♣9 → ♣10/);
+assert.match(await a.textContent(".foto-eintrag"), /alle geprüft.*ersetzt: ♣9 → ♣10/);
 await a.click('.foto-eintrag');
 await a.waitForSelector('.foto-eintrag canvas', { timeout: 30000 });
+await a.click('.foto-eintrag .foto-auge');
+assert.match(await a.textContent('.foto-eintrag .foto-auge'), /Zuordnung ein/);
 await a.screenshot({ path: path.join(BILDER, '9-admin-fotos.png'), fullPage: true });
 console.log('Admin sieht das Foto mit der Korrektur');
 
