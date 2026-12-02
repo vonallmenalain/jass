@@ -253,6 +253,14 @@
       if (el.dataset.feld !== 'name') return;
       spieler[s].name = el.value.trim() || STANDARD_SPIELER[s].name;
       E.schreibe(KEY_SPIELER, spieler);
+      if (s === 0) E.setzeSpielerName(el.value);   // mit Konto auf allen Geräten
+    });
+    // Name aus dem Konto (anderes Gerät): übernehmen, solange kein Spiel läuft.
+    window.addEventListener('jass-spielername', (e) => {
+      if (!e.detail || !e.detail.vonKonto || spiel) return;
+      spieler[0].name = e.detail.name || STANDARD_SPIELER[0].name;
+      const feld = document.querySelector('#sitze [data-sitz="0"][data-feld="name"]');
+      if (feld && document.activeElement !== feld) feld.value = spieler[0].name;
     });
 
     const zusammenfassung = () => { $('regelZusammenfassung').textContent = E.zusammenfassung(regeln); };

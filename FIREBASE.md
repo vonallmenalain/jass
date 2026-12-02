@@ -98,6 +98,8 @@ fotos/<uid>/<id>          ein Foto aus dem Trumpf-Helfer: { zeit, bild (JPEG als
 fotoLabels/<uid>/<id>     was darauf erkannt wurde und was stimmte (JSON-Text,
                           jass-fotoprobe.js) – lesen nur der Admin
 konten/<uid>              { zuletzt, anonym, email?, name?, anbieter? }
+profil/<uid>              { spielername, zeit } – der eigene Name aus den Einstellungen,
+                          auf allen Geräten des Kontos derselbe (der neuere gilt)
 admins/<uid>              true – nur in der Console zu setzen
 ```
 

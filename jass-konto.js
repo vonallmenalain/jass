@@ -16,6 +16,8 @@
  *   fotoLabels/<uid>/<id>     was darauf erkannt wurde und was stimmte (JSON-Text,
  *                             jass-fotoprobe.js) – fürs Nachtrainieren der Erkennung
  *   konten/<uid>              anonym oder E-Mail, zuletzt gesehen
+ *   profil/<uid>              { spielername, zeit } – der eigene Name aus den
+ *                             Einstellungen, auf allen Geräten derselbe
  *   admins/<uid>              true für den Admin – nur in der Firebase-Console zu setzen
  * Jeder liest und schreibt nur seinen eigenen Teil, der Admin liest alles.
  *
@@ -80,6 +82,8 @@ const HAENDE = [
 const KEY_ABGEMELDET = 'jass-konto-abgemeldet-v1';
 const KEY_EMAIL_LINK = 'jass-konto-email-link-v1';
 const ID_OK = /^[A-Za-z0-9_-]{1,40}$/;
+const KEY_SPIELER = 'jass-lernen-spieler-v1';        // der eigene Name (jass-einstellungen.js)
+const KEY_NAME_ZEIT = 'jass-spielername-zeit-v1';
 
 const lese = (k) => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch (e) { return null; } };
 const schreibe = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* voll */ } };
@@ -282,6 +286,7 @@ async function abgleichen() {
       schreibe(KEY_LOESCHEN, []);
       merke();
     }
+    try { await nameAbgleichen(uid); } catch (e) { /* der Name ist nicht so wichtig wie die Partien */ }
     // Partien
     if (V) {
       for (const p of V.alle()) {
@@ -339,6 +344,40 @@ async function abgleichen() {
     if (nochmal) { nochmal = false; plane(2000); }
   }
 }
+
+// Der eigene Name: auf allen Geräten des Kontos derselbe. Der zuletzt
+// geänderte gilt; ein Gerät ohne eigenen Namen («Spieler») übernimmt den
+// aus dem Konto, ebenso ein Name von früher (ohne Zeit).
+function lokalerName() {
+  const l = lese(KEY_SPIELER);
+  const n = Array.isArray(l) && l[0] && typeof l[0].name === 'string' ? l[0].name.trim() : '';
+  return /^(du|spieler)?$/i.test(n) ? '' : n.slice(0, 16);
+}
+async function nameAbgleichen(uid) {
+  const lokal = lokalerName();
+  let zeit = Number(lese(KEY_NAME_ZEIT)) || 0;
+  const oben = (await get(ref(db, `profil/${uid}`))).val();
+  const obenName = oben && typeof oben.spielername === 'string' ? oben.spielername.trim().slice(0, 16) : '';
+  const obenZeit = (oben && Number(oben.zeit)) || 0;
+  if (obenName && (!lokal || obenZeit > zeit)) {
+    if (obenName !== lokal || zeit !== obenZeit) {
+      if (window.JassEinstellungen && window.JassEinstellungen.setzeSpielerName) {
+        window.JassEinstellungen.setzeSpielerName(obenName, { zeit: obenZeit, vonKonto: true });
+      } else {
+        const l = Array.isArray(lese(KEY_SPIELER)) ? lese(KEY_SPIELER) : [];
+        l[0] = Object.assign({}, l[0] || {}, { name: obenName, typ: 'mensch' });
+        schreibe(KEY_SPIELER, l);
+        schreibe(KEY_NAME_ZEIT, obenZeit);
+        window.dispatchEvent(new CustomEvent('jass-spielername', { detail: { name: obenName, vonKonto: true } }));
+      }
+    }
+    return;
+  }
+  if (!lokal || (obenName === lokal && obenZeit >= zeit)) return;
+  if (!zeit) { zeit = 1; schreibe(KEY_NAME_ZEIT, zeit); }   // Name von früher: jeder neuere geht vor
+  await update(ref(db), { [`profil/${uid}`]: { spielername: lokal, zeit } });
+}
+window.addEventListener('jass-spielername', (e) => { if (!(e.detail && e.detail.vonKonto)) plane(1500); });
 
 // Während einer Partie wird nach jedem Zug gespeichert: hochladen erst,
 // wenn eine halbe Minute Ruhe ist – oder spätestens beim Verlassen der Seite.
