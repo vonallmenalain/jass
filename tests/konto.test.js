@@ -63,3 +63,26 @@ test('Von Hand löschen merkt die Partie fürs Konto vor, Platzmangel nicht', ()
   assert.equal(V.lade('weg1'), null);
   assert.ok(V.lade('bleibt'));
 });
+
+test('Helfer-Hände: eigene Liste im Konto, mit denselben Regeln wie der Trainer', () => {
+  const fs = require('node:fs');
+  const pfad = require('node:path');
+  const lies = (d) => fs.readFileSync(pfad.join(__dirname, '..', d), 'utf8');
+  const regeln = JSON.parse(lies('database.rules.json')).rules;
+  assert.deepEqual(regeln.helfer, regeln.trainer);
+  // dieselben Schlüssel in der Seite und im Abgleich
+  const konto = lies('jass-konto.js');
+  const helfer = lies('trumpf-helfer.html');
+  assert.match(konto, /pfad: 'helfer', key: 'jass-helfer-historie-v1', leeren: 'jass-konto-helfer-leeren-v1'/);
+  assert.match(helfer, /const KEY_HISTORIE = 'jass-helfer-historie-v1'/);
+  assert.match(helfer, /'jass-konto-helfer-leeren-v1'/);
+  assert.match(konto, /'jass-helfer-gespeichert'/);
+  assert.match(helfer, /'jass-helfer-gespeichert'/);
+  // eine volle Hand passt locker in die Grenze von 20000 Zeichen
+  const eintrag = {
+    id: 'mabc123xyz', zeit: Date.now(), hand: [0, 1, 2, 3, 4, 5, 6, 7, 8], lage: 'geschoben', schieben: true, quelle: 'foto',
+    werte: ['T0', 'T1', 'T2', 'T3', 'OBE', 'UNE', 'SLO', 'SLU', 'MIS', 'SCHIEBEN'].map((c) => ({ c, p: 123.4 })), n: 1000,
+    ausgespielt: { punkte: 157, code: 'T0', geschoben: true, vorhand: 0, partieId: 'p'.repeat(40), lage: 'geschoben' },
+  };
+  assert.ok(JSON.stringify(eintrag).length < 2000);
+});

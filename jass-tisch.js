@@ -645,6 +645,7 @@
 
     function oeffneDialog(html, schliessbar) {
       dialogSchliessbar = schliessbar !== false;
+      dialog.classList.toggle('ohne-zu', !dialogSchliessbar);   // kein ✕ (jass-design.js)
       dialogInhalt.innerHTML = html;
       dialog.classList.add('offen');
       return dialogInhalt;

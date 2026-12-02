@@ -11,21 +11,23 @@
  *   verlaufIndex/<uid>/<id>   Kurzfassung jeder Partie (JassVerlauf.indexEintrag)
  *   verlaufDaten/<uid>/<id>   die ganze Partie als JSON-Text
  *   trainer/<uid>/<id>        eine angeschaute Hand im Trumpf-Trainer (JSON-Text)
+ *   helfer/<uid>/<id>         eine angeschaute Hand im Trumpf-Helfer (JSON-Text)
  *   konten/<uid>              anonym oder E-Mail, zuletzt gesehen
  *   admins/<uid>              true für den Admin – nur in der Firebase-Console zu setzen
  * Jeder liest und schreibt nur seinen eigenen Teil, der Admin liest alles.
  *
  * Abgeglichen wird, was sich im Browser geändert hat: Zu jeder Partie und
- * Trainer-Hand merkt sich das Gerät eine Prüfsumme dessen, was schon oben
- * ist. Ereignisse von jass-verlauf.js und dem Trainer stossen das an.
+ * jeder Hand aus Trainer und Helfer merkt sich das Gerät eine Prüfsumme
+ * dessen, was schon oben ist. Ereignisse von jass-verlauf.js, dem Trainer
+ * und dem Helfer stossen das an.
  *
  *   JassKonto.bereit                Promise, sobald angemeldet (anonym oder echt)
  *   JassKonto.zustand()             { uid, anonym, email, name, admin, fehler }
  *   JassKonto.mitGoogle() · kontoErstellen(email, pw) · anmelden(email, pw)
  *   JassKonto.linkSenden(email) · linkAbschliessen() · passwortVergessen(email)
  *   JassKonto.abmelden()
- *   JassKonto.meineIndex() · partieLaden(uid, id) · trainerHolen()
- *   JassKonto.alleKonten() · alleIndex() · alleTrainer()   (nur Admin)
+ *   JassKonto.meineIndex() · partieLaden(uid, id) · trainerHolen() · helferHolen()
+ *   JassKonto.alleKonten() · alleIndex() · alleTrainer() · alleHelfer()   (nur Admin)
  *   window-Ereignis 'jass-konto' bei jeder Änderung des Zustands
  *
  * Mit ?emulator=1 (nur auf localhost) gegen die Emulatoren von Firebase.
@@ -65,6 +67,11 @@ const KEY_SYNC = 'jass-konto-sync-v1';
 const KEY_LOESCHEN = 'jass-konto-loeschen-v1';          // von jass-verlauf.js
 const KEY_TRAINER = 'jass-trainer-historie-v1';         // von trumpf-trainer.html
 const KEY_TRAINER_LEEREN = 'jass-konto-trainer-leeren-v1';
+// Listen angeschauter Hände: lokaler Schlüssel → Pfad oben
+const HAENDE = [
+  { pfad: 'trainer', key: KEY_TRAINER, leeren: KEY_TRAINER_LEEREN },
+  { pfad: 'helfer', key: 'jass-helfer-historie-v1', leeren: 'jass-konto-helfer-leeren-v1' },   // von trumpf-helfer.html
+];
 const KEY_ABGEMELDET = 'jass-konto-abgemeldet-v1';
 const KEY_EMAIL_LINK = 'jass-konto-email-link-v1';
 const ID_OK = /^[A-Za-z0-9_-]{1,40}$/;
@@ -235,8 +242,8 @@ function signatur(text) {
 
 function syncStand(uid) {
   const s = lese(KEY_SYNC);
-  if (s && s.uid === uid) return s;
-  const neu = { uid, partien: {}, trainer: {}, profil: 0, basis: !!lese(KEY_ABGEMELDET) };
+  if (s && s.uid === uid) { for (const l of HAENDE) s[l.pfad] = s[l.pfad] || {}; return s; }
+  const neu = { uid, partien: {}, trainer: {}, helfer: {}, profil: 0, basis: !!lese(KEY_ABGEMELDET) };
   weg(KEY_ABGEMELDET);
   return neu;
 }
@@ -284,22 +291,26 @@ async function abgleichen() {
         merke();
       }
     }
-    // Trainer: Liste geleert → auch oben
-    if (lese(KEY_TRAINER_LEEREN)) {
-      await remove(ref(db, `trainer/${uid}`));
-      stand.trainer = {};
-      weg(KEY_TRAINER_LEEREN);
-      merke();
-    }
-    const haende = lese(KEY_TRAINER);
-    for (const e of Array.isArray(haende) ? haende : []) {
-      if (!e || !ID_OK.test(String(e.id))) continue;
-      const json = JSON.stringify(e);
-      const sig = signatur(json);
-      if (stand.trainer[e.id] === sig) continue;
-      if (!stand.basis && json.length <= 20000) await update(ref(db), { [`trainer/${uid}/${e.id}`]: json });
-      stand.trainer[e.id] = sig;
-      merke();
+    // Angeschaute Hände (Trainer, Helfer)
+    for (const liste of HAENDE) {
+      const st = stand[liste.pfad];
+      // Liste geleert → auch oben
+      if (lese(liste.leeren)) {
+        await remove(ref(db, `${liste.pfad}/${uid}`));
+        stand[liste.pfad] = {};
+        weg(liste.leeren);
+        merke();
+      }
+      const haende = lese(liste.key);
+      for (const e of Array.isArray(haende) ? haende : []) {
+        if (!e || !ID_OK.test(String(e.id))) continue;
+        const json = JSON.stringify(e);
+        const sig = signatur(json);
+        if (st[e.id] === sig) continue;
+        if (!stand.basis && json.length <= 20000) await update(ref(db), { [`${liste.pfad}/${uid}/${e.id}`]: json });
+        st[e.id] = sig;
+        merke();
+      }
     }
     stand.basis = false;
     // Wer ist das? (für die Übersicht des Admins) – höchstens alle 6 Stunden.
@@ -308,7 +319,7 @@ async function abgleichen() {
     const profil = { zuletzt: Date.now(), anonym: z.anonym };
     if (!z.anonym) { profil.email = z.email.slice(0, 200); profil.name = z.name.slice(0, 100); profil.anbieter = z.anbieter.slice(0, 40); }
     const sigProfil = JSON.stringify([profil.anonym, profil.email, profil.name]);
-    const hatDaten = Object.keys(stand.partien).length || Object.keys(stand.trainer).length;
+    const hatDaten = Object.keys(stand.partien).length || HAENDE.some((l) => Object.keys(stand[l.pfad] || {}).length);
     if ((!z.anonym || hatDaten) && (stand.profilSig !== sigProfil || Date.now() - (stand.profil || 0) > 6 * 3600e3)) {
       await update(ref(db), { [`konten/${uid}`]: profil });
       stand.profil = profil.zuletzt;
@@ -332,6 +343,7 @@ window.addEventListener('jass-verlauf-gespeichert', () => {
 });
 window.addEventListener('jass-verlauf-geloescht', () => plane(1000));
 window.addEventListener('jass-trainer-gespeichert', () => plane(2000));
+window.addEventListener('jass-helfer-gespeichert', () => plane(2000));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (timer) clearTimeout(timer); timer = null; abgleichen(); } });
 
 // ------------------------------------------------------- Lesen
@@ -345,15 +357,18 @@ async function partieLaden(uid, id) {
   const t = await lies(`verlaufDaten/${uid}/${id}`);
   return t ? JSON.parse(t) : null;
 }
-async function trainerHolen() {
+async function haendeHolen(pfad) {
   await bereit;
   if (!benutzer) return [];
-  const alle = (await lies('trainer/' + benutzer.uid)) || {};
+  const alle = (await lies(pfad + '/' + benutzer.uid)) || {};
   return Object.values(alle).map((t) => { try { return JSON.parse(t); } catch (e) { return null; } }).filter(Boolean);
 }
+const trainerHolen = () => haendeHolen('trainer');
+const helferHolen = () => haendeHolen('helfer');
 async function alleKonten() { return (await lies('konten')) || {}; }
 async function alleIndex() { return (await lies('verlaufIndex')) || {}; }
 async function alleTrainer() { return (await lies('trainer')) || {}; }
+async function alleHelfer() { return (await lies('helfer')) || {}; }
 
 // ------------------------------------------- Menü auf der Startseite
 // index.html hat einen Knopf (#kontoKnopf) mit Menü (#kontoListe); hier
@@ -381,7 +396,7 @@ window.JassKonto = {
   bereit, zustand, fehlerText,
   mitGoogle, kontoErstellen, anmelden, linkSenden, linkAbschliessen, passwortVergessen, abmelden,
   abgleichen,
-  meineIndex, partieLaden, trainerHolen, alleKonten, alleIndex, alleTrainer,
+  meineIndex, partieLaden, trainerHolen, helferHolen, alleKonten, alleIndex, alleTrainer, alleHelfer,
   KEY_TRAINER_LEEREN,
 };
 melde();
