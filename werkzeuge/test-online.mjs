@@ -151,7 +151,19 @@ await mia.seite.screenshot({ path: path.join(BILDER, '5-ende-mia.png') });
 console.log('Karten von Menschen gespielt:', karten, '· Ansagen:', ansagen, '· Runden fertig:', runden);
 console.log('Endstand bei Mia', stand);
 
-let ok = fertig.has('Mia') && papaWeg && timWeg && /^\d+ : \d+$/.test(stand);
+// Die Partie liegt in Mias Verlauf – alle Runden, jeder Stich, aus ihrer Sicht.
+const imVerlauf = await mia.seite.evaluate(() => window.JassVerlauf.alle().filter((p) => p.online).map((p) => ({ id: p.id, runden: p.runden.length, ende: !!p.ende, ich: p.ich, stiche: p.runden.map((r) => r.zuege.length), summe: p.summe })));
+console.log('Im Verlauf bei Mia:', JSON.stringify(imVerlauf));
+const partieOk = imVerlauf.length === 1 && imVerlauf[0].ende && imVerlauf[0].runden === 3 && imVerlauf[0].ich === 2 && imVerlauf[0].stiche.every((n) => n === 36)
+  && stand === imVerlauf[0].summe.join(' : ');
+await mia.seite.goto(BASIS.replace('jass-online.html', 'verlauf.html?emulator=1&p=' + imVerlauf[0].id));
+await mia.seite.waitForSelector('.stich-zeile');
+const ansicht = (await mia.seite.textContent('#ansicht')).replace(/\s+/g, ' ');
+const ansichtOk = /Online/.test(await mia.seite.textContent('#eyebrow')) && /Mia/.test(ansicht);
+await mia.seite.screenshot({ path: path.join(BILDER, '6-verlauf-mia.png'), fullPage: true });
+console.log('Verlauf zeigt die Partie:', ansichtOk ? 'ja' : 'nein');
+
+let ok = fertig.has('Mia') && papaWeg && timWeg && /^\d+ : \d+$/.test(stand) && partieOk && ansichtOk;
 if (fehler.length) { console.log('Fehler im Browser:\n' + fehler.join('\n')); ok = false; }
 await browser.close();
 server.close();

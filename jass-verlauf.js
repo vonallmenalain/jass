@@ -180,7 +180,7 @@
       zeit: Number(p.start) || 0,
       ende: Number(p.ende) || 0,
       quelle: quelleVon(p),
-      art: String((p.trainer && p.trainer.art) || '').slice(0, 20),
+      art: p.online ? 'online' : String((p.trainer && p.trainer.art) || '').slice(0, 20),
       titel: (team(0) + ' ' + summe[0] + ' : ' + summe[1] + ' ' + team(1)).slice(0, 200),
       runden: Math.min(10000, (p.runden || []).length),
       n: Math.min(1000, notizen.length),

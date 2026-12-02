@@ -89,8 +89,9 @@
     const mittel = [0, 1].map((t) => laeufe.reduce((a, l) => a + l.punkte[t], 0) / n);
     const eigene = laeufe.map((l) => l.punkte[0]);
     const typisch = laeufe.reduce((a, l) => (Math.abs(l.punkte[0] - mittel[0]) < Math.abs(a.punkte[0] - mittel[0]) ? l : a));
+    const minMax = [0, 1].map((t) => { const l = laeufe.map((x) => x.punkte[t]); return [Math.min(...l), Math.max(...l)]; });
     return {
-      punkte: mittel.map((x) => Math.round(x)), laeufe: eigene, min: Math.min(...eigene), max: Math.max(...eigene),
+      punkte: mittel.map((x) => Math.round(x)), laeufe: eigene, min: Math.min(...eigene), max: Math.max(...eigene), minMax,
       zuege: typisch.zuege, abrechnung: typisch.abrechnung, beispiel: typisch.punkte[0], rechnen: typisch.rechnen,
     };
   }
@@ -216,13 +217,16 @@
     const r = aufzeichnungVon(partie, rundeIndex);
     const o = rundeIndex == null ? partie.optimiert : (partie.optimiertRunden || {})[r.nr];
     const ab = o.abrechnung || null;
+    const t = (partie.ich || 0) % 2;
     return {
       format: 'jass-partie', version: 1, id: partie.id + '-optimiert' + (rundeIndex == null ? '' : '-' + r.nr), start: partie.start, ende: o.zeit || partie.ende,
       regeln: partie.regeln, spieler: partie.spieler.map((x) => ({ name: x.name, typ: 'schwer' })),
       rechnen: o.rechnen || 'normal', welten: B ? B.rechentiefe(o.rechnen || 'normal').welten : 300,
       runden: [{ nr: r.nr, ansager: r.ansager, haende: r.haende, ansagen: r.ansagen, zuege: o.zuege, abrechnung: ab, code: r.code, angesagtVon: r.angesagtVon, geschoben: r.geschoben }],
       summe: ab ? ab.total.slice() : [o.beispiel, 157 - o.beispiel], sieger: null, notizen: [],
-      optimiertVon: partie.id, optimiertSchnitt: o.punkte[0], optimiertMin: o.min, optimiertMax: o.max, optimiertAnzahl: o.laeufe ? o.laeufe.length : 1,
+      // aus der Sicht des eigenen Teams (online kann man auf jedem Platz sitzen)
+      ich: partie.ich || 0, online: partie.online,
+      optimiertVon: partie.id, optimiertSchnitt: o.punkte[t], optimiertMin: o.minMax ? o.minMax[t][0] : o.min, optimiertMax: o.minMax ? o.minMax[t][1] : o.max, optimiertAnzahl: o.laeufe ? o.laeufe.length : 1,
     };
   }
 

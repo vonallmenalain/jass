@@ -183,7 +183,59 @@
     return { haende, ansager };
   }
 
-  const api = { aufbauen, naechster, kartenEreignis, austeilen, istLetzteRunde, weisAusKarten, alsListe };
+  // Das Online-Spiel als Partie für den Verlauf (jass-verlauf.js) – im
+  // selben Format wie «Gegen Computer». Nur fertige Runden: Dann sind alle
+  // 36 Karten gespielt und damit alle vier Hände bekannt. Die Abrechnung
+  // rechnet dieselbe Engine nach (mit Weisen und Stöck aus den Meldungen).
+  //   opts: { id, start, spieler: [{ name, typ }] (Sitz 0–3), ich: eigener Sitz, code }
+  function alsPartie(regeln, ereignisse, opts) {
+    const o = opts || {};
+    const spieler = (o.spieler || []).map((x) => ({ name: String((x && x.name) || '?').slice(0, 40), typ: x && x.typ === 'mensch' ? 'mensch' : 'schwer' }));
+    while (spieler.length < 4) spieler.push({ name: '?', typ: 'schwer' });
+    const stufe = (s) => spieler[s].typ;
+    // in Runden aufteilen
+    const segmente = [];
+    for (const ev of alsListe(ereignisse)) {
+      if (!ev) continue;
+      if (ev.t === 'r') segmente.push([ev]);
+      else if (segmente.length) segmente[segmente.length - 1].push(ev);
+    }
+    const runden = [];
+    const summe = [0, 0];
+    for (const seg of segmente) {
+      const nr = Number(seg[0].nr);
+      const karten = seg.filter((e) => e.t === 'k');
+      if (karten.length !== 36) break;
+      const haende = [[], [], [], []];
+      karten.forEach((e) => haende[Number(e.s)].push(Number(e.k)));
+      if (haende.some((h) => h.length !== 9)) break;
+      const bekannt = {};
+      haende.forEach((h, s) => { bekannt[s] = { nr, karten: h }; });
+      const { spiel, fehler } = aufbauen(regeln, seg, bekannt);
+      if (!spiel || fehler.length || spiel.runde.phase !== 'ende' || !spiel.runde.abrechnung) break;
+      const rd = spiel.runde;
+      const ab = JSON.parse(JSON.stringify(rd.abrechnung));
+      runden.push({
+        nr, ansager: Number(seg[0].a), haende,
+        ansagen: seg.filter((e) => e.t === 'p' || e.t === 'a').map((e) => ({ s: Number(e.s), wahl: e.t === 'p' ? 'SCHIEBEN' : e.c, stufe: stufe(Number(e.s)) })),
+        zuege: karten.map((e, i) => ({ s: Number(e.s), k: Number(e.k), stich: Math.floor(i / 4), stufe: stufe(Number(e.s)) })),
+        abrechnung: ab, code: rd.code, angesagtVon: rd.angesagtVon, geschoben: rd.geschoben,
+      });
+      summe[0] += ab.total[0];
+      summe[1] += ab.total[1];
+    }
+    // fertig, wenn das ganze Protokoll ein beendetes Spiel ergibt
+    const ganz = aufbauen(regeln, ereignisse, {}).spiel;
+    const fertig = !!(ganz && ganz.fertig && runden.length === segmente.length);
+    return {
+      format: 'jass-partie', version: 1, id: o.id, start: o.start || Date.now(), ende: fertig ? Date.now() : null,
+      regeln: J.regelnMitStandard(regeln), rechnen: 'maximal', spieler, runden, summe,
+      sieger: fertig ? (summe[0] === summe[1] ? -1 : summe[0] > summe[1] ? 0 : 1) : null,
+      notizen: [], online: { code: o.code || '' }, ich: o.ich != null ? o.ich : 0,
+    };
+  }
+
+  const api = { aufbauen, naechster, kartenEreignis, austeilen, istLetzteRunde, weisAusKarten, alsListe, alsPartie };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.JassProtokoll = api;
 })(typeof self !== 'undefined' ? self : this);
