@@ -247,6 +247,30 @@ test('Verlauf: nur in der erwarteten Form', async () => {
   await assertFails(set(ref(db('mia'), 'konten/mia'), { zuletzt: 1, anonym: false, admin: true }), 'fremdes Feld');
 });
 
+const FOTO = { zeit: 1, bild: 'data:image/jpeg;base64,' + 'A'.repeat(1000), breite: 1280, hoehe: 960 };
+
+test('Fotos aus dem Trumpf-Helfer: jeder schreibt nur seine, lesen nur der Admin', async () => {
+  await assertSucceeds(set(ref(db('mia'), 'fotos/mia/f1'), FOTO));
+  await assertSucceeds(set(ref(db('mia'), 'fotoLabels/mia/f1'), JSON.stringify({ v: 1, status: 'korrekt', soll: [1, 2, 3] })));
+  await assertSucceeds(set(ref(db('mia'), 'fotoLabels/mia/f1'), JSON.stringify({ v: 1, status: 'angepasst' })), 'Angaben ändern');
+  await assertFails(get(ref(db('mia'), 'fotos/mia')), 'auch die eigenen nicht lesen');
+  await assertFails(get(ref(db('mia'), 'fotoLabels/mia')));
+  await assertFails(set(ref(db('tim'), 'fotos/mia/f2'), FOTO), 'fremd');
+  await assertFails(set(ref(db('tim'), 'fotoLabels/mia/f2'), '{}'), 'fremd');
+  await assertFails(set(ref(db(null), 'fotos/x/f1'), FOTO), 'ohne Anmeldung');
+  await assertFails(set(ref(db('mia'), 'fotos/mia/f3'), { ...FOTO, bild: 'data:image/png;base64,AAAA' }), 'nur JPEG');
+  await assertFails(set(ref(db('mia'), 'fotos/mia/f3'), { ...FOTO, bild: 'data:image/jpeg;base64,' + 'A'.repeat(3000000) }), 'zu gross');
+  await assertFails(set(ref(db('mia'), 'fotos/mia/f3'), { ...FOTO, wo: 'Zürich' }), 'fremdes Feld');
+  await assertFails(set(ref(db('mia'), 'fotos/mia/f3'), { bild: FOTO.bild }), 'Zeit fehlt');
+  await assertFails(set(ref(db('mia'), 'fotos/mia/f@3'), FOTO), 'ungültige Id');
+  await assertFails(set(ref(db('mia'), 'fotoLabels/mia/f3'), 'x'.repeat(20001)), 'Angaben zu gross');
+  await env.withSecurityRulesDisabled(async (c) => { await update(ref(c.database()), { 'admins/chef': true }); });
+  await assertSucceeds(get(ref(db('chef'), 'fotos')));
+  await assertSucceeds(get(ref(db('chef'), 'fotoLabels')));
+  await assertFails(set(ref(db('chef'), 'fotos/mia/f9'), FOTO), 'Admin schreibt keine fremden Fotos');
+  await assertSucceeds(update(ref(db('chef')), { 'fotos/mia/f1': null, 'fotoLabels/mia/f1': null }), 'Admin löscht');
+});
+
 test('Admin: liest alles, darf sich aber nicht selbst ernennen', async () => {
   await assertFails(set(ref(db('mia'), 'admins/mia'), true), 'selbst ernennen');
   await assertSucceeds(get(ref(db('mia'), 'admins/mia')), 'eigenes Flag lesen (leer)');

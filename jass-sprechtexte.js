@@ -138,7 +138,7 @@
   const FOTO_LADEN = 'Ich suche deine Karten auf dem Foto …';
   const FOTO_FEHLER = 'Erkennung hat nicht geklappt. Tippe die Karten unten an.';
   function fotoErkannt(unsicher) {
-    return ['9 Karten erkannt.', 'Falsche Karte oben wegtippen, unten die richtige wählen.']
+    return ['9 Karten erkannt.', 'Tippe oben eine Karte an: bestätigen oder ersetzen.']
       .concat(unsicher ? ['Gelb: unsicher.'] : []);
   }
 

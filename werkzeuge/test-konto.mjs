@@ -114,6 +114,37 @@ await a.evaluate(() => {
   return window.JassKonto.abgleichen();
 });
 assert.equal(JSON.parse(await lies(`helfer/${uidA}/fA1`)).quelle, 'foto');
+// Foto im Trumpf-Helfer (Erkennung vorgetäuscht): eine Karte bestätigen, eine
+// ersetzen – Foto und Angaben landen im Hintergrund in der Datenbank.
+await a.goto(BASIS + 'trumpf-helfer.html');
+await a.waitForSelector('#auswahl [data-karte]');
+await a.evaluate(() => {
+  window.JassErkennung.vorladen = () => Promise.resolve(true);
+  window.JassErkennung.erkenne = async () => ({ karten: [0, 1, 2, 9, 10, 11, 19, 20, 21].map((karte, i) => ({ karte, wert: i === 8 ? 0.3 : 0.95, x: 0.08 + i * 0.1, y: 0.5 })), alle: new Array(36).fill(0.1) });
+});
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+await a.setInputFiles('#kamera', { name: 'hand.png', mimeType: 'image/png', buffer: PNG });
+await a.waitForSelector('#hand button.unsicher[data-weg="21"]');
+await a.click('#hand [data-weg="0"]');
+await a.click('#pruefJa');
+await a.waitForSelector('#hand button.bestaetigt[data-weg="0"]');
+await a.click('#hand [data-weg="21"]');
+await a.click('#pruefAndere');
+await a.click('[data-ersatz="22"]');
+await a.waitForSelector('#hand [data-weg="22"]');
+let fotoId = null;
+await warteBis(async () => {
+  const l = (await lies(`fotoLabels/${uidA}`)) || {};
+  const [id, t] = Object.entries(l)[0] || [];
+  if (!t || JSON.parse(t).status !== 'angepasst') return false;
+  fotoId = id;
+  return true;
+}, 'Angaben zum Foto');
+const fotoLabel = JSON.parse(await lies(`fotoLabels/${uidA}/${fotoId}`));
+assert.deepEqual(fotoLabel.ersetzt, [[21, 22]]);
+assert.deepEqual(fotoLabel.bestaetigt, [0]);
+assert.ok(String((await lies(`fotos/${uidA}/${fotoId}`)).bild).startsWith('data:image/jpeg;base64,'), 'Foto als JPEG oben');
+console.log('Helfer: Foto und Korrekturen im Hintergrund gespeichert');
 await a.screenshot({ path: path.join(BILDER, '3-konto-angemeldet.png'), fullPage: true });
 
 // --- Gerät B: anonym spielen, dann mit demselben Konto anmelden
@@ -173,6 +204,16 @@ await a.waitForSelector('.stich-zeile.offen');
 assert.equal(await a.$$eval('[data-markieren]', (l) => l.length), 0, 'fremde Partie: nicht markieren');
 await a.screenshot({ path: path.join(BILDER, '8-admin-fremde-partie.png'), fullPage: true });
 console.log('Admin sieht alles und öffnet die markierte Stelle');
+await a.goto(BASIS + 'admin.html');
+await a.waitForSelector('[data-ansicht="fotos"]');
+await a.click('[data-ansicht="fotos"]');
+await a.click('[data-foto-filter="angepasst"]');
+await a.waitForSelector('.foto-eintrag');
+assert.match(await a.textContent(".foto-eintrag"), /ersetzt: ♣9 → ♣10/);
+await a.click('.foto-eintrag');
+await a.waitForSelector('.foto-eintrag canvas', { timeout: 30000 });
+await a.screenshot({ path: path.join(BILDER, '9-admin-fotos.png'), fullPage: true });
+console.log('Admin sieht das Foto mit der Korrektur');
 
 // --- B meldet sich ab: wieder anonym, nichts doppelt hochladen
 await b.goto(BASIS + 'konto.html');

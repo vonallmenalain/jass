@@ -12,6 +12,9 @@
  *   verlaufDaten/<uid>/<id>   die ganze Partie als JSON-Text
  *   trainer/<uid>/<id>        eine angeschaute Hand im Trumpf-Trainer (JSON-Text)
  *   helfer/<uid>/<id>         eine angeschaute Hand im Trumpf-Helfer (JSON-Text)
+ *   fotos/<uid>/<id>          ein Foto aus dem Trumpf-Helfer (JPEG als data-URL)
+ *   fotoLabels/<uid>/<id>     was darauf erkannt wurde und was stimmte (JSON-Text,
+ *                             jass-fotoprobe.js) – fürs Nachtrainieren der Erkennung
  *   konten/<uid>              anonym oder E-Mail, zuletzt gesehen
  *   admins/<uid>              true für den Admin – nur in der Firebase-Console zu setzen
  * Jeder liest und schreibt nur seinen eigenen Teil, der Admin liest alles.
@@ -27,7 +30,9 @@
  *   JassKonto.linkSenden(email) · linkAbschliessen() · passwortVergessen(email)
  *   JassKonto.abmelden()
  *   JassKonto.meineIndex() · partieLaden(uid, id) · trainerHolen() · helferHolen()
+ *   JassKonto.fotoMerken({ id, zeit, label, bild?, breite?, hoehe? })  → { bild: hochgeladen? }
  *   JassKonto.alleKonten() · alleIndex() · alleTrainer() · alleHelfer()   (nur Admin)
+ *   JassKonto.alleFotoLabels() · fotoLaden(uid, id) · fotoLoeschen(uid, id)   (nur Admin)
  *   window-Ereignis 'jass-konto' bei jeder Änderung des Zustands
  *
  * Mit ?emulator=1 (nur auf localhost) gegen die Emulatoren von Firebase.
@@ -319,7 +324,7 @@ async function abgleichen() {
     const profil = { zuletzt: Date.now(), anonym: z.anonym };
     if (!z.anonym) { profil.email = z.email.slice(0, 200); profil.name = z.name.slice(0, 100); profil.anbieter = z.anbieter.slice(0, 40); }
     const sigProfil = JSON.stringify([profil.anonym, profil.email, profil.name]);
-    const hatDaten = Object.keys(stand.partien).length || HAENDE.some((l) => Object.keys(stand[l.pfad] || {}).length);
+    const hatDaten = Object.keys(stand.partien).length || HAENDE.some((l) => Object.keys(stand[l.pfad] || {}).length) || stand.fotos;
     if ((!z.anonym || hatDaten) && (stand.profilSig !== sigProfil || Date.now() - (stand.profil || 0) > 6 * 3600e3)) {
       await update(ref(db), { [`konten/${uid}`]: profil });
       stand.profil = profil.zuletzt;
@@ -370,6 +375,29 @@ async function alleIndex() { return (await lies('verlaufIndex')) || {}; }
 async function alleTrainer() { return (await lies('trainer')) || {}; }
 async function alleHelfer() { return (await lies('helfer')) || {}; }
 
+// ------------------------------------------- Fotos aus dem Trumpf-Helfer
+// Im Hintergrund: das Foto einmal, die Angaben dazu bei jeder Änderung.
+async function fotoMerken(p) {
+  await bereit;
+  if (!benutzer || !p || !ID_OK.test(String(p.id))) return { bild: false };
+  const uid = benutzer.uid;
+  const w = {};
+  if (p.bild) w[`fotos/${uid}/${p.id}`] = { zeit: Number(p.zeit) || Date.now(), bild: String(p.bild), breite: Number(p.breite) || 0, hoehe: Number(p.hoehe) || 0 };
+  if (p.label) w[`fotoLabels/${uid}/${p.id}`] = JSON.stringify(p.label);
+  if (!Object.keys(w).length) return { bild: false };
+  await update(ref(db), w);
+  // damit der Admin sieht, von welchem Gerät die Fotos kommen
+  const stand = syncStand(uid);
+  if (!stand.fotos) { stand.fotos = true; schreibe(KEY_SYNC, stand); plane(2000); }
+  return { bild: !!p.bild };
+}
+async function alleFotoLabels() { return (await lies('fotoLabels')) || {}; }
+async function fotoLaden(uid, id) { return lies(`fotos/${uid}/${id}`); }
+async function fotoLoeschen(uid, id) {
+  await bereit;
+  await update(ref(db), { [`fotos/${uid}/${id}`]: null, [`fotoLabels/${uid}/${id}`]: null });
+}
+
 // ------------------------------------------- Menü auf der Startseite
 // index.html hat einen Knopf (#kontoKnopf) mit Menü (#kontoListe); hier
 // nur, was sich mit der Anmeldung ändert.
@@ -397,6 +425,7 @@ window.JassKonto = {
   mitGoogle, kontoErstellen, anmelden, linkSenden, linkAbschliessen, passwortVergessen, abmelden,
   abgleichen,
   meineIndex, partieLaden, trainerHolen, helferHolen, alleKonten, alleIndex, alleTrainer, alleHelfer,
+  fotoMerken, alleFotoLabels, fotoLaden, fotoLoeschen,
   KEY_TRAINER_LEEREN,
 };
 melde();

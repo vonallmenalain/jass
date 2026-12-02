@@ -93,6 +93,10 @@ verlaufDaten/<uid>/<id>   die ganze Partie als JSON-Text (bis 3 MB)
 trainer/<uid>/<id>        eine angeschaute Hand im Trumpf-Trainer (JSON-Text)
 helfer/<uid>/<id>         eine angeschaute Hand im Trumpf-Helfer (JSON-Text, mit Quelle:
                           zufall, foto oder eingetippt)
+fotos/<uid>/<id>          ein Foto aus dem Trumpf-Helfer: { zeit, bild (JPEG als
+                          data-URL, ≤ 3 MB), breite, hoehe } – lesen nur der Admin
+fotoLabels/<uid>/<id>     was darauf erkannt wurde und was stimmte (JSON-Text,
+                          jass-fotoprobe.js) – lesen nur der Admin
 konten/<uid>              { zuletzt, anonym, email?, name?, anbieter? }
 admins/<uid>              true – nur in der Console zu setzen
 ```
@@ -100,7 +104,7 @@ admins/<uid>              true – nur in der Console zu setzen
 | wer | darf |
 |---|---|
 | jedes Konto (auch anonym) | den eigenen Teil lesen und schreiben, einzeln löschen |
-| Admin (`admins/<uid>` = `true`) | alles unter `konten`, `verlaufIndex`, `verlaufDaten`, `trainer`, `helfer` **lesen** |
+| Admin (`admins/<uid>` = `true`) | alles unter `konten`, `verlaufIndex`, `verlaufDaten`, `trainer`, `helfer`, `fotos`, `fotoLabels` **lesen**; Fotos löschen |
 | niemand | sich selbst zum Admin machen, fremde Verläufe schreiben |
 
 Abgeglichen wird, was sich im Browser geändert hat (eine Prüfsumme pro

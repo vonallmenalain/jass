@@ -191,6 +191,31 @@
           ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.isString() && newData.val().length <= 20000"
         }
       }
+    },
+
+    "fotos": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        "$id": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('admins').child(auth.uid).val() === true && !newData.exists()))",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['zeit', 'bild'])",
+          "zeit": { ".validate": "newData.isNumber()" },
+          "bild": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 3000000" },
+          "breite": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4000" },
+          "hoehe": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4000" },
+          "$anderes": { ".validate": false }
+        }
+      }
+    },
+
+    "fotoLabels": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        "$id": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('admins').child(auth.uid).val() === true && !newData.exists()))",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.isString() && newData.val().length <= 20000"
+        }
+      }
     }
   }
 }

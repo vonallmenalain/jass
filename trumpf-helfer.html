@@ -42,6 +42,11 @@
     .meine-hand button.unsicher .karte-svg { outline: 3px dashed #fbbf24; outline-offset: 1px; border-radius: 7px; }
     .meine-hand button.unsicher::after { content: '?'; position: absolute; top: -7px; right: -5px; width: 18px; height: 18px; border-radius: 50%;
       background: #fbbf24; color: #111827; font: 800 12px/18px system-ui, sans-serif; text-align: center; }
+    .meine-hand button.bestaetigt::after { content: '✓'; position: absolute; top: -7px; right: -5px; width: 18px; height: 18px; border-radius: 50%;
+      background: #34d399; color: #052e1c; font: 800 12px/18px system-ui, sans-serif; text-align: center; }
+    .pruef-karte { width: 120px; align-self: center; }
+    .pruef-karte .karte-svg { width: 100%; display: block; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); }
+    #dialogInhalt .auswahl { gap: 6px; }
     .foto-status { display: flex; align-items: center; gap: 10px; }
     .kreisel { width: 18px; height: 18px; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); border-top-color: var(--accent); animation: dreh 0.8s linear infinite; flex-shrink: 0; }
     @keyframes dreh { to { transform: rotate(360deg); } }
@@ -138,6 +143,7 @@
   <script src="jass-stimme.js"></script>
   <script src="jass-vorlesen.js"></script>
   <script src="jass-erkennung.js"></script>
+  <script src="jass-fotoprobe.js"></script>
   <script src="jass-verlauf.js"></script>
   <script src="jass-optimieren.js"></script>
   <script>
@@ -199,7 +205,9 @@
     function zeichneHand() {
       const sortiert = J.sortiereHand(hand, null);
       unsicher = new Set([...unsicher].filter((k) => hand.includes(k)));
-      $('hand').innerHTML = sortiert.map((k) => `<button type="button" data-weg="${k}" class="${unsicher.has(k) ? 'unsicher' : ''}" aria-label="${J.kartenName(k)}${unsicher.has(k) ? ' (unsicher erkannt)' : ''} entfernen">${K.svg(k)}</button>`).join('') + '<div class="leer"></div>'.repeat(9 - hand.length);
+      const pruefen = fotoModus();
+      const klasse = (k) => (unsicher.has(k) ? 'unsicher' : pruefen && bestaetigt(k) ? 'bestaetigt' : '');
+      $('hand').innerHTML = sortiert.map((k) => `<button type="button" data-weg="${k}" class="${klasse(k)}" aria-label="${J.kartenName(k)}${unsicher.has(k) ? ' (unsicher erkannt)' : ''} ${pruefen ? 'prüfen' : 'entfernen'}">${K.svg(k)}</button>`).join('') + '<div class="leer"></div>'.repeat(9 - hand.length);
       $('zaehler').textContent = 'Deine Karten: ' + hand.length + ' von 9';
       $('lage').querySelectorAll('button').forEach((b) => b.classList.toggle('aktiv', b.dataset.lage === lage));
       $('lage').hidden = !regeln.schieben;
@@ -223,19 +231,28 @@
       const b = e.target.closest('[data-karte]');
       if (!b || b.disabled) return;
       const k = Number(b.dataset.karte);
-      hand = hand.includes(k) ? hand.filter((x) => x !== k) : hand.concat(k);
+      const weg = hand.includes(k);
+      hand = weg ? hand.filter((x) => x !== k) : hand.concat(k);
+      if (fotoModus()) { if (weg) P.entferne(probe, k); else P.fuegeHinzu(probe, k); probeGeaendert(); }
       verdeckt = false;
       vonHandGeaendert();
       alles();
     });
+    // Oben in der Hand: nach einem Foto jede Karte prüfen (bestätigen,
+    // ersetzen, entfernen) – sonst wie immer wegtippen.
     $('hand').addEventListener('click', (e) => {
       const b = e.target.closest('[data-weg]');
       if (!b) return;
-      hand = hand.filter((x) => x !== Number(b.dataset.weg));
+      const k = Number(b.dataset.weg);
+      if (fotoModus()) pruefeKarte(k); else entferneKarte(k);
+    });
+    function entferneKarte(k) {
+      hand = hand.filter((x) => x !== k);
+      if (fotoModus()) { P.entferne(probe, k); probeGeaendert(); }
       verdeckt = false;
       vonHandGeaendert();
       alles();
-    });
+    }
     // Von Hand geändert: eine neue, selbst eingetippte Hand – ausser man
     // korrigiert gerade, was das Foto erkannt hat.
     function vonHandGeaendert() {
@@ -243,10 +260,11 @@
       quelle = 'eingetippt';
       eintragId = null;
     }
-    $('leeren').addEventListener('click', () => { hand = []; verdeckt = false; quelle = 'eingetippt'; eintragId = null; korrektur = false; alles(); });
+    $('leeren').addEventListener('click', () => { endeProbe(); hand = []; verdeckt = false; quelle = 'eingetippt'; eintragId = null; korrektur = false; alles(); });
     // Neun zufällige Karten – der Computer rechnet gleich, sein Vorschlag
     // bleibt aber verdeckt (verdeckt): zuerst selbst überlegen, dann aufdecken.
     $('zufall').addEventListener('click', () => {
+      endeProbe();
       hand = J.mische(Array.from({ length: 36 }, (_, k) => k), Math.random).slice(0, 9);
       verdeckt = true;
       quelle = 'zufall'; eintragId = null; korrektur = false;
@@ -359,18 +377,31 @@
     }
 
     // Foto der Hand: Karten erkennen (jass-erkennung.js), vorwählen, rechnen.
-    // Was unsicher ist, bekommt einen gelben Rand; korrigiert wird wie immer
-    // durch Antippen.
+    // Danach lässt sich jede Karte oben in der Hand prüfen: bestätigen,
+    // durch die richtige ersetzen oder entfernen. Unsichere Karten haben
+    // einen gelben Rand, bestätigte ein grünes Häkchen.
+    //
+    // Im Hintergrund wird festgehalten, was erkannt wurde und was am Ende
+    // stimmte (jass-fotoprobe.js), und mit dem Foto in der Datenbank
+    // abgelegt (jass-konto.js) – für das spätere Nachtrainieren der
+    // Erkennung (Admin → Fotos).
     const R = window.JassErkennung;
+    const P = window.JassFotoProbe;
     let fotoNr = 0;
+    let probe = null;       // die Probe zum aktuellen Foto
+    let fotoBild = null;    // das Foto dazu (Image)
+    const fotoModus = () => !!probe && korrektur;
+    const bestaetigt = (k) => { const e = probe && probe.karten.find((x) => x.karte === k); return !!e && (e.status === 'bestaetigt' || e.status === 'ersetzt'); };
+
     function fotoText(saetze, laden) {
       const text = saetze.map(esc).join(' ');
       $('fotoText').innerHTML = laden
         ? `<div class="foto-status"><span class="kreisel"></span><p class="muted klein">${text}</p></div>`
         : `<p class="muted klein" data-vorlesen data-sprechen="${esc(JSON.stringify(saetze))}">${text}</p>`;
     }
-    // Foto zeichnen, mit den Fundstellen der erkannten Karten.
-    function zeichneFoto(bild, karten) {
+    // Foto zeichnen, mit den Fundstellen der Karten: dunkel = sicher erkannt,
+    // gelb = unsicher, grün = bestätigt oder ersetzt (mit der richtigen Karte).
+    function zeichneFoto(bild, marken) {
       const c = $('foto');
       const bw = bild.naturalWidth || bild.width, bh = bild.naturalHeight || bild.height;
       const s = Math.min(1, 1100 / Math.max(bw, bh));
@@ -380,24 +411,128 @@
       const r = Math.max(14, c.width / 28);
       ctx.font = `800 ${Math.round(r * 0.9)}px system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      for (const k of karten || []) {
-        const x = k.x * c.width, y = k.y * c.height;
-        const name = J.kurzName(k.karte);
+      const FARBE = { sicher: ['rgba(15, 23, 42, .85)', '#fff'], unsicher: ['rgba(251, 191, 36, .95)', '#111827'], ok: ['rgba(22, 163, 74, .92)', '#fff'] };
+      for (const m of marken || []) {
+        const x = m.x * c.width, y = m.y * c.height;
+        const name = (m.art === 'ok' ? '✓ ' : '') + J.kurzName(m.karte);
         const breit = Math.max(r * 2.2, ctx.measureText(name).width + r);
-        ctx.fillStyle = k.wert >= R.SICHER ? 'rgba(15, 23, 42, .85)' : 'rgba(251, 191, 36, .95)';
+        const [grund, schrift] = FARBE[m.art] || FARBE.sicher;
+        ctx.fillStyle = grund;
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(x - breit / 2, y - r * 0.75, breit, r * 1.5, r * 0.5); else ctx.rect(x - breit / 2, y - r * 0.75, breit, r * 1.5);
         ctx.fill();
-        ctx.fillStyle = k.wert >= R.SICHER ? '#fff' : '#111827';
+        ctx.fillStyle = schrift;
         ctx.fillText(name, x, y + 1);
       }
     }
+    // Die Marken aus der Probe: an der Fundstelle steht die Karte, die jetzt gilt.
+    function fotoMarken() {
+      if (!probe) return [];
+      return probe.karten.filter((k) => k.von != null).map((k) => {
+        const e = probe.erkannt.find((x) => x.karte === k.von);
+        const art = k.status === 'bestaetigt' || k.status === 'ersetzt' ? 'ok' : e.wert < R.SICHER ? 'unsicher' : 'sicher';
+        return { karte: k.karte, x: e.x, y: e.y, art };
+      });
+    }
+
+    // ---- Eine Karte prüfen: bestätigen, ersetzen, entfernen
+    function schliesseDialog() { $('dialog').classList.remove('offen'); }
+    function pruefeKarte(k) {
+      const e = probe.karten.find((x) => x.karte === k);
+      const wie = unsicher.has(k) ? 'Unsicher erkannt – stimmt die Karte?'
+        : bestaetigt(k) ? 'Schon bestätigt.'
+          : e && e.status === 'neu' ? 'Von dir gewählt.' : 'So erkannt.';
+      $('dialogInhalt').innerHTML = `<h2>Ist das ${esc(J.kartenName(k))}?</h2>
+        <div class="pruef-karte">${K.svg(k)}</div>
+        <p class="muted klein" style="text-align:center">${wie}</p>
+        <button class="btn btn-voll" type="button" id="pruefJa">✓ Ja, stimmt</button>
+        <button class="btn-ghost btn-voll" type="button" id="pruefAndere">Nein – andere Karte wählen</button>
+        <button class="btn-ghost btn-voll" type="button" id="pruefWeg">Karte entfernen</button>`;
+      $('dialog').classList.add('offen');
+      $('pruefJa').addEventListener('click', () => {
+        P.bestaetige(probe, k);
+        unsicher.delete(k);
+        schliesseDialog();
+        probeGeaendert();
+        zeichneHand();
+      });
+      $('pruefAndere').addEventListener('click', () => waehleAndere(k));
+      $('pruefWeg').addEventListener('click', () => { schliesseDialog(); unsicher.delete(k); entferneKarte(k); });
+    }
+    // Die richtige Karte wählen – Karten, die schon in der Hand liegen, nicht.
+    function waehleAndere(k) {
+      $('dialogInhalt').innerHTML = `<h2>Welche Karte ist es?</h2>
+        <p class="muted klein">Statt ${esc(J.kartenName(k))} – tippe die richtige Karte an.</p>
+        <div class="auswahl">${[0, 1, 2, 3].map((f) => `<div class="farb-reihe">${[8, 7, 6, 5, 4, 3, 2, 1, 0].map((w) => {
+          const x = J.karte(f, w);
+          const belegt = x !== k && hand.includes(x);
+          return `<button type="button" data-ersatz="${x}" class="${x === k ? 'gewaehlt' : ''}" ${belegt ? 'disabled' : ''} aria-label="${J.kartenName(x)}">${K.svg(x)}</button>`;
+        }).join('')}</div>`).join('')}</div>`;
+      $('dialogInhalt').querySelectorAll('[data-ersatz]').forEach((b) => b.addEventListener('click', () => {
+        const x = Number(b.dataset.ersatz);
+        schliesseDialog();
+        unsicher.delete(k);
+        if (x === k) { P.bestaetige(probe, k); probeGeaendert(); zeichneHand(); return; }
+        P.ersetze(probe, k, x);
+        hand = hand.map((y) => (y === k ? x : y));
+        probeGeaendert();
+        verdeckt = false;
+        gemerkteListe = null;
+        alles();
+      }));
+      $('dialogInhalt').scrollTop = 0;
+    }
+
+    // ---- Im Hintergrund ablegen (jass-konto.js → fotos/, fotoLabels/)
+    const probeBilder = new Map();   // id → { bild, breite, hoehe }, bis es oben ist
+    let probeUhr = null;
+    // Das Foto für die Datenbank: JPEG, lange Seite höchstens 1280 Pixel.
+    function bildDaten(bild) {
+      const bw = bild.naturalWidth || bild.width, bh = bild.naturalHeight || bild.height;
+      if (!bw || !bh) return null;
+      const s = Math.min(1, 1280 / Math.max(bw, bh));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bw * s); c.height = Math.round(bh * s);
+      c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
+      let url = c.toDataURL('image/jpeg', 0.85);
+      if (url.length > 2900000) url = c.toDataURL('image/jpeg', 0.6);
+      return url.startsWith('data:image/jpeg') && url.length <= 2900000 ? { bild: url, breite: c.width, hoehe: c.height } : null;
+    }
+    function sendeProbe(p) {
+      if (!p) return;
+      const K2 = window.JassKonto;
+      if (!K2 || !K2.fotoMerken) { window.addEventListener('jass-konto', () => sendeProbe(p), { once: true }); return; }
+      const b = probeBilder.get(p.id);
+      K2.fotoMerken(Object.assign({ id: p.id, zeit: p.zeit, label: P.label(p) }, b || {}))
+        .then((erg) => { if (erg && erg.bild) probeBilder.delete(p.id); })
+        .catch(() => {});
+    }
+    function probeGeaendert() {
+      if (fotoBild && probe) zeichneFoto(fotoBild, fotoMarken());
+      const p = probe;
+      clearTimeout(probeUhr);
+      probeUhr = setTimeout(() => { probeUhr = null; sendeProbe(p); }, 2500);
+    }
+    // Die Probe abschliessen (neues Foto, Zufall, Leeren): was noch offen ist, gleich senden.
+    function endeProbe() {
+      if (probeUhr) { clearTimeout(probeUhr); probeUhr = null; sendeProbe(probe); }
+      probe = null;
+      fotoBild = null;
+      korrektur = false;
+      unsicher = new Set();
+      $('fotoPanel').hidden = true;
+    }
+    const sofortSenden = () => { if (probeUhr) { clearTimeout(probeUhr); probeUhr = null; sendeProbe(probe); } };
+    window.addEventListener('pagehide', sofortSenden);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sofortSenden(); });
+
     // Schon beim Antippen von «Foto» die Erkennung laden (beim ersten Mal ein paar MB).
     $('kamera').closest('label').addEventListener('pointerdown', () => R.vorladen());
     $('kamera').addEventListener('change', async (e) => {
       const f = e.target.files[0];
       e.target.value = '';
       if (!f) return;
+      endeProbe();
       const nr = ++fotoNr;
       const bild = new Image();
       bild.src = URL.createObjectURL(f);
@@ -410,13 +545,17 @@
       try {
         const r = await R.erkenne(f);
         if (nr !== fotoNr) return;
-        zeichneFoto(bild, r.karten);
+        probe = P.neu(neueId(), r.karten, r.alle);
+        fotoBild = bild;
+        try { const b = bildDaten(bild); if (b) probeBilder.set(probe.id, b); } catch (x) { /* ohne Bild */ }
         hand = r.karten.map((k) => k.karte);
         unsicher = new Set(r.karten.filter((k) => k.wert < R.SICHER).map((k) => k.karte));
         gemerkteListe = null;
         quelle = 'foto'; eintragId = null; korrektur = true; verdeckt = false;
+        zeichneFoto(bild, fotoMarken());
         alles();
         fotoText(S.fotoErkannt(unsicher.size > 0), false);
+        sendeProbe(probe);
       } catch (x) {
         if (nr !== fotoNr) return;
         console.warn(x);
@@ -630,7 +769,10 @@
       E.anzeigeFormular($('setAnzeige'), anzeige, (a) => { E.speichereAnzeige(a); K.setzeFarben(a.farben); }, { spiel: false, tempo: false });
       $('dialogOk').addEventListener('click', () => { $('dialog').classList.remove('offen'); alles(); });
     });
-    $('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) $('dialogOk').click(); });
+    $('dialog').addEventListener('click', (e) => {
+      if (e.target !== $('dialog')) return;
+      if ($('dialogOk')) $('dialogOk').click(); else $('dialog').classList.remove('offen');
+    });
 
     alles();
     // ?historie=1 (aus dem Konto-Menü): gleich die angeschauten Hände –
