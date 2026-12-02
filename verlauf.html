@@ -65,6 +65,16 @@
     .grund { background: rgba(0,0,0,.2); border-radius: 10px; padding: 6px 8px; }
     .grund .werte { color: var(--muted); font-size: 12px; margin-top: 3px; }
     .grund .annahme { margin-top: 4px; }
+    .knopf-reihe { display: flex; flex-wrap: wrap; gap: 6px; }
+    .analyse { border: 1px solid rgba(250, 204, 21, .4); background: rgba(250, 204, 21, .07); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .analyse-kopf { font-weight: 800; font-size: 13px; }
+    .analyse-kopf small { font-weight: 600; color: var(--muted); }
+    .analyse-tipp { display: flex; gap: 10px; align-items: flex-start; }
+    .analyse-tipp .mini { width: 46px; flex: 0 0 auto; }
+    .analyse .werte { color: var(--muted); font-size: 12px; }
+    .analyse .werte b { color: var(--text); }
+    .analyse .gut { color: #34d399; font-weight: 700; }
+    .analyse .schlecht { color: #ff9d96; font-weight: 700; }
     .notiz { background: rgba(254, 121, 113, .1); border: 1px solid rgba(254, 121, 113, .35); border-radius: 10px; padding: 6px 8px; font-size: 13px; }
     .ansage-liste { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
     .marke { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(250, 204, 21, .16); color: #ff9d96; margin-right: 4px; }
@@ -99,6 +109,10 @@
   <script src="jass-engine.js"></script>
   <script src="jass-karten.js"></script>
   <script src="jass-einstellungen.js"></script>
+  <script src="jass-bot.js"></script>
+  <script src="jass-rechner.js"></script>
+  <script src="jass-stimme-dateien.js"></script>
+  <script src="jass-stimme.js"></script>
   <script src="jass-verlauf.js"></script>
   <script src="jass-optimieren.js"></script>
   <script>
@@ -109,6 +123,7 @@
     const E = window.JassEinstellungen;
     const V = window.JassVerlauf;
     const O = window.JassOptimieren;
+    const B = window.JassBot;
     const $ = (id) => document.getElementById(id);
     K.setzeFarben(E.ladeAnzeige().farben);
 
@@ -116,6 +131,9 @@
     let partie = null;
     let gespeichert = true;   // false: aus einer Datei geöffnet, nicht in der Liste
     let rundeIndex = 0;
+    // «Meinen Zug analysieren»: Ergebnisse je Partie, Runde, Stich und Sitz –
+    // { laeuft: true } während der Rechnung, danach der Tipp.
+    const analysen = new Map();
 
     // Woher man kam: der Pfeil oben führt dorthin zurück. Vom Trumpf-Trainer
     // aus geht es zur Hand, die gerade ausgespielt wurde.
@@ -314,14 +332,23 @@
           if (z.werte && z.werte.length > 1) werte = `<div class="werte">Durchgerechnet (Ø Punkte Vorsprung): ${z.werte.map((w) => esc(J.kurzName(w.k)) + ' ' + w.w).join(' · ')}</div>`;
           const tipp = z.tipp != null ? ` <span class="muted">(Tipp war ${esc(J.kurzName(z.tipp))})</span>` : '';
           const annahmen = V.annahmenText(z, (s) => p.spieler[s].name, code).map((t) => `<div class="annahme">${esc(t)}</div>`).join('');
-          return `<div class="grund"><b>${name(z.s)}</b> ${STUFE[z.stufe] || ''} spielt ${esc(J.kartenName(z.k, code))}${tipp}${z.grund && z.stufe !== 'mensch' ? '<br>' + esc(V.ichForm(z.grund)) : ''}${annahmen}${werte}</div>`;
+          const platz = analysierbar(p, r, z) ? `<div data-analyse-platz="${esc(analyseSchluessel(p, r, z))}">${analyseHtml(p, r, z, code)}</div>` : '';
+          return `<div class="grund"><b>${name(z.s)}</b> ${STUFE[z.stufe] || ''} spielt ${esc(J.kartenName(z.k, code))}${tipp}${z.grund && z.stufe !== 'mensch' ? '<br>' + esc(V.ichForm(z.grund)) : ''}${annahmen}${werte}</div>${platz}`;
         }).join('');
-        return `<div class="stich-zeile ${markiert.length ? 'markiert offen' : ''}" data-stich="${i}">
+        const eigene = zuege.filter((z) => analysierbar(p, r, z));
+        const menschen = p.spieler.filter((x) => x.typ === 'mensch').length;
+        const knoepfe = eigene.map((z) => {
+          const a = analysen.get(analyseSchluessel(p, r, z));
+          const text = menschen > 1 ? `💡 Zug von ${name(z.s)} analysieren` : '💡 Meinen Zug analysieren';
+          return `<button class="btn-ghost btn-klein" type="button" data-analysieren="${i}" data-sitz="${z.s}" ${a ? 'hidden' : ''}>${text}</button>`;
+        }).join('');
+        const offen = markiert.length || eigene.some((z) => analysen.has(analyseSchluessel(p, r, z)));
+        return `<div class="stich-zeile ${markiert.length ? 'markiert' : ''} ${offen ? 'offen' : ''}" data-stich="${i}">
           <div class="stich-kopf"><b>Stich ${i + 1}</b><span>${fertig ? name(zuege[gi].s) + ' · ' + punkte + ' Punkte' : 'nicht fertig'}</span></div>
           <div class="stich-karten">${zuege.map((z, j) => `<figure class="${j === gi ? 'sieger' : ''}">${mini(z.k, code)}<figcaption>${name(z.s)}</figcaption></figure>`).join('')}</div>
           ${markiert.map((n) => `<div class="notiz">🚩 ${esc(n.text)}${n.exportiert ? ' <span class="muted klein">· heruntergeladen</span>' : ''}</div>`).join('')}
           <div class="gruende">${gruende}
-            ${p.optimiertVon ? '' : `<button class="btn-ghost btn-klein" type="button" data-markieren="${i}" style="align-self:flex-start">🚩 Markieren</button>`}</div>
+            <div class="knopf-reihe">${knoepfe}${p.optimiertVon ? '' : `<button class="btn-ghost btn-klein" type="button" data-markieren="${i}">🚩 Markieren</button>`}</div></div>
         </div>`;
       }).join('');
       const ab = r.abrechnung;
@@ -342,10 +369,12 @@
         () => { const z = a.querySelector('[data-stiche]'); if (z) z.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
       a.querySelectorAll('[data-runde]').forEach((b) => b.addEventListener('click', () => { rundeIndex = Number(b.dataset.runde); zeichneAnsicht(); }));
       a.querySelectorAll('.stich-zeile').forEach((z) => z.addEventListener('click', (e) => {
-        if (e.target.closest('[data-markieren]')) return;
+        if (e.target.closest('button, .analyse')) return;
         z.classList.toggle('offen');
       }));
       a.querySelectorAll('[data-markieren]').forEach((b) => b.addEventListener('click', () => markiere(Number(b.dataset.markieren))));
+      a.querySelectorAll('[data-analysieren]').forEach((b) => b.addEventListener('click', () => analysiere(Number(b.dataset.analysieren), Number(b.dataset.sitz))));
+      a.querySelectorAll('[data-analyse-platz]').forEach(verbindeAnalyse);
       $('zurListe').addEventListener('click', zurListe);
       $('herunterladen').addEventListener('click', herunterladen);
       if ($('teilen')) $('teilen').addEventListener('click', teilen);
@@ -357,6 +386,92 @@
         V.loesche(partie.id);
         zurListe();
       });
+    }
+
+    // ------------------------------------------- Meinen Zug analysieren
+    // Die Runde bis vor den eigenen Zug wieder aufbauen und rechnen lassen,
+    // was der Tipp in diesem Moment gesagt hätte – mit derselben Rechentiefe
+    // wie damals im Spiel, im Hintergrund (jass-rechner.js).
+
+    const analyseSchluessel = (p, r, z) => `${p.id}|${r.nr}|${z.stich}|${z.s}`;
+
+    // Ein eigener Zug, bei dem es etwas zu wählen gab?
+    function analysierbar(p, r, z) {
+      if (z.stufe !== 'mensch' || !p.spieler[z.s] || p.spieler[z.s].typ !== 'mensch') return false;
+      const spiel = V.lageVorZug(p.regeln, r, z.stich, z.s);
+      return !!spiel && J.erlaubteFuer(spiel, z.s).length > 1;
+    }
+
+    function analyseHtml(p, r, z, code) {
+      const a = analysen.get(analyseSchluessel(p, r, z));
+      if (!a) return '';
+      const tiefe = B.rechentiefe(p.rechnen);
+      if (a.laeuft) return `<div class="analyse"><div class="analyse-kopf">💡 Rechne wie beim Tipp … <small>${tiefe.welten} Verteilungen, ein paar Sekunden</small></div></div>`;
+      if (a.fehler) return `<div class="analyse"><div class="analyse-kopf">💡 Das ging nicht: ${esc(a.fehler)}</div></div>`;
+      const t = a.tipp;
+      // Die Tipp-Karte zuerst (bei fast gleichem Wert wählt der Tipp nach Faustregel)
+      const werte = (t.werte || []).slice().sort((x, y) => (y.karte === t.karte) - (x.karte === t.karte) || y.wert - x.wert);
+      const beste = werte.find((w) => w.karte === t.karte);
+      const gespielt = werte.find((w) => w.karte === z.k);
+      let vergleich;
+      if (t.karte === z.k) vergleich = '<span class="gut">✓ Das hast du auch gespielt.</span>';
+      else if (!beste || !gespielt) vergleich = `Gespielt: ${esc(J.kartenName(z.k, code))}.`;
+      else {
+        const weniger = (beste.wert - gespielt.wert) / 2;   // Vorsprung → eigene Punkte
+        const n = Math.max(1, Math.round(weniger));
+        vergleich = weniger < 0.75
+          ? `Gespielt: ${esc(J.kartenName(z.k, code))} – <span class="gut">praktisch gleich gut</span>.`
+          : `Gespielt: ${esc(J.kartenName(z.k, code))} – <span class="schlecht">im Schnitt etwa ${n} ${n === 1 ? 'Punkt' : 'Punkte'} weniger</span>.`;
+      }
+      const annahmen = V.annahmenText({ annahmen: t.annahmen, k: t.karte, ohne: t.ohne }, (s) => p.spieler[s].name, code).map((x) => `<div>${esc(x)}</div>`).join('');
+      const liste = werte.length > 1 ? `<div class="werte">Durchgerechnet (Ø Punkte Vorsprung): ${werte.map((w) => {
+        const txt = esc(J.kurzName(w.karte)) + ' ' + (Math.round(w.wert * 10) / 10);
+        return w.karte === z.k ? `<b>${txt} ← gespielt</b>` : txt;
+      }).join(' · ')}</div>` : '';
+      return `<div class="analyse">
+          <div class="analyse-kopf">💡 Tipp in diesem Moment <small>(wie «Tipp» im Spiel · Rechentiefe ${esc(p.rechnen || 'normal')})</small></div>
+          <div class="analyse-tipp">${mini(t.karte, code)}<div><b>${esc(J.kartenName(t.karte, code))}:</b> ${esc(t.grund || '')}
+            <button type="button" class="lautsprecher" data-analyse-vorlesen aria-label="Tipp vorlesen" title="Tipp vorlesen">🔊</button></div></div>
+          <div>${vergleich}</div>
+          ${annahmen}${liste}
+        </div>`;
+    }
+
+    // Lautsprecher in einer Analyse: Karte und Begründung vorlesen.
+    function verbindeAnalyse(platz) {
+      const b = platz.querySelector('[data-analyse-vorlesen]');
+      const a = analysen.get(platz.dataset.analysePlatz);
+      if (!b || !a || !a.tipp || !window.JassStimme) return;
+      b.addEventListener('click', () => window.JassStimme.sage([B.sprechKarte(a.tipp.karte, a.code), B.sprechGrund(a.tipp.grund)]));
+    }
+
+    async function analysiere(stich, sitz) {
+      const p = partie;
+      const r = p.runden[rundeIndex];
+      const z = r.zuege.find((x) => x.stich === stich && x.s === sitz);
+      const spiel = z && V.lageVorZug(p.regeln, r, stich, sitz);
+      if (!spiel) { toast('Diese Stelle lässt sich nicht nachrechnen'); return; }
+      const schluessel = analyseSchluessel(p, r, z);
+      if (analysen.has(schluessel)) return;
+      const code = spiel.runde.code;
+      const zeige = () => {
+        const platz = [...document.querySelectorAll('[data-analyse-platz]')].find((x) => x.dataset.analysePlatz === schluessel);
+        if (!platz) return;
+        platz.innerHTML = analyseHtml(p, r, z, code);
+        verbindeAnalyse(platz);
+        const knopf = document.querySelector(`[data-analysieren="${stich}"][data-sitz="${sitz}"]`);
+        if (knopf) knopf.hidden = true;
+      };
+      analysen.set(schluessel, { laeuft: true });
+      zeige();
+      const opt = Object.assign({ menschen: [0, 1, 2, 3].filter((s) => p.spieler[s] && p.spieler[s].typ === 'mensch') }, B.rechentiefe(p.rechnen));
+      try {
+        const tipp = window.JassRechner ? await window.JassRechner.tipp(spiel, sitz, opt) : B.schwerZug(spiel, sitz, opt);
+        analysen.set(schluessel, { tipp, code });
+      } catch (e) {
+        analysen.set(schluessel, { fehler: String((e && e.message) || e) });
+      }
+      zeige();
     }
 
     function markiere(stich) {

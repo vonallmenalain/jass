@@ -18,6 +18,8 @@
  *   JassVerlauf.spielFertig(p, spiel)
  *   JassVerlauf.speichere(p)     → im Browser (localStorage), die letzten 40
  *   JassVerlauf.annahmenText(zug, name, code) → die Annahmen eines Computers als Sätze
+ *   JassVerlauf.lageVorZug(regeln, runde, stich, sitz) → das Spiel, wie es vor
+ *                                diesem Zug stand (für «Meinen Zug analysieren»)
  *
  * Markierungen (🚩, Notiz zu einem Stich) sammeln sich als Fragen zur
  * Analyse: markierungenOffen() zählt die noch nicht heruntergeladenen,
@@ -290,6 +292,31 @@
   function engine() {
     return typeof module !== 'undefined' && module.exports ? require('./jass-engine.js') : root.JassEngine;
   }
+
+  // ------------------------------------------- Lage vor einem Zug
+
+  // Eine aufgezeichnete Runde bis vor einen Zug wieder aufbauen: dieselben
+  // Hände und Ansagen, dann alle Züge bis zu dem von `sitz` im Stich
+  // `stich` (0–8). So kann man im Verlauf rechnen lassen, was der Tipp in
+  // diesem Moment gesagt hätte. → Spiel (Engine) oder null.
+  function lageVorZug(regeln, runde, stich, sitz) {
+    const J = engine();
+    if (!runde || !runde.haende || !runde.zuege) return null;
+    try {
+      const r = Object.assign({}, J.regelnMitStandard(regeln), { spielende: 'runden', runden: 1 });
+      const spiel = J.neuesSpiel(r, { haende: runde.haende.map((h) => h.slice()), ersterAnsager: runde.ansager });
+      for (const a of runde.ansagen || []) {
+        if (a.wahl === 'SCHIEBEN') J.schieben(spiel);
+        else J.ansagen(spiel, a.wahl);
+      }
+      if (spiel.runde.phase !== 'spiel') return null;
+      for (const z of runde.zuege) {
+        if (z.stich === stich && z.s === sitz) return spiel.runde.amZug === sitz ? spiel : null;
+        J.spiele(spiel, z.s, z.k);
+      }
+    } catch (e) { /* Aufzeichnung passt nicht zu den Regeln */ }
+    return null;
+  }
   function karteMitArtikel(k, code) {
     const J = engine();
     const f = J.farbeVon(k), w = J.wertVon(k);
@@ -357,7 +384,7 @@
 
   const api = {
     neu, runde, ansage, karte, rundeFertig, spielFertig, notiz, alle, speichere, lade, loesche, dateiname, istPartie, quelleVon, KEY,
-    annahmenText, ichForm, anzeigeName,
+    annahmenText, ichForm, anzeigeName, lageVorZug,
     markierungenOffen, markierungsDatei, markiereHeruntergeladen, markierungsDateiname,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
