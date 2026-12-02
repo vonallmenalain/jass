@@ -225,7 +225,7 @@
     });
 
     let historieAnzahl = 30;
-    function zeigeHistorie() {
+    function zeigeHistorie() {   // den Schritt in der Geschichte legt der Aufrufer an
       laeuft++;
       const l = historie();
       $('runde').hidden = true;
@@ -258,27 +258,74 @@
         ${l.length ? '<button class="btn-ghost btn-voll" type="button" id="historieLeeren">Liste leeren</button>' : ''}`;
       el.querySelectorAll('[data-historie]').forEach((b) => b.addEventListener('click', () => {
         const e = historie().find((x) => x.id === b.dataset.historie);
-        if (e) zeigeVorbei(JSON.parse(JSON.stringify(e)));
+        if (!e) return;
+        history.pushState({ trainer: 'eintrag', id: e.id }, '');
+        zeigeVorbei(JSON.parse(JSON.stringify(e)));
       }));
-      if ($('historieMehr')) $('historieMehr').addEventListener('click', () => { historieAnzahl += 30; zeigeHistorie(); });
-      if ($('historieZurueck')) $('historieZurueck').addEventListener('click', () => (h.liste ? zeigeVorbei(h) : zeigeHand()));
-      $('historieNeu').addEventListener('click', neueHand);
+      if ($('historieMehr')) $('historieMehr').addEventListener('click', () => { historieAnzahl += 30; zeigeHistorie(true); });
+      if ($('historieZurueck')) $('historieZurueck').addEventListener('click', () => history.back());
+      $('historieNeu').addEventListener('click', () => { history.pushState({ trainer: 'hand' }, ''); neueHand(); });
       if ($('historieLeeren')) $('historieLeeren').addEventListener('click', () => {
         if (!confirm('Alle angeschauten Hände aus der Liste löschen?')) return;
         E.schreibe(KEY_HISTORIE, []);
         // auch im Konto (jass-konto.js)
         E.schreibe('jass-konto-trainer-leeren-v1', true);
         window.dispatchEvent(new CustomEvent('jass-trainer-gespeichert', { detail: {} }));
-        zeigeHistorie();
+        zeigeHistorie(true);
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-    $('historieBtn').addEventListener('click', () => { historieAnzahl = 30; zeigeHistorie(); });
+    // Die Liste ist ein eigener Schritt: «Zurück» führt wieder zur Hand.
+    let handVorHistorie = null;
+    $('historieBtn').addEventListener('click', () => {
+      historieAnzahl = 30;
+      handVorHistorie = h;
+      history.pushState({ trainer: 'historie' }, '');
+      zeigeHistorie(true);
+    });
+    window.addEventListener('popstate', (e) => {
+      const st = e.state || {};
+      if (st.trainer === 'historie') { zeigeHistorie(true); return; }
+      if (st.trainer === 'eintrag') {
+        const x = historie().find((y) => y.id === st.id);
+        if (x) { zeigeVorbei(JSON.parse(JSON.stringify(x))); return; }
+      }
+      if (st.trainer === 'hand' && h) { if (h.liste) zeigeVorbei(h); else zeigeHand(); return; }
+      const x = handVorHistorie || h;
+      if (!x) { neueHand(); return; }
+      if (x.liste) zeigeVorbei(x); else { h = x; zeigeHand(); }
+    });
+    // «←» oben: Schritte auf dieser Seite zuerst (Eintrag → Liste → Hand).
+    const zurueckKnopf = document.querySelector('.topbar a[aria-label="Zurück"]');
+    if (zurueckKnopf) zurueckKnopf.addEventListener('click', (e) => {
+      const st = history.state || {};
+      if (st.trainer && !st.start) { e.preventDefault(); history.back(); }
+    });
+
+    // Die Hand, die gerade zu sehen ist, für diesen Tab merken: Kommt man mit
+    // «Zurück» von einer anderen Seite hierher, steht sie wieder da.
+    const KEY_AKTUELL = 'jass-trainer-aktuell-v1';
+    function merkeAktuell() {
+      try { sessionStorage.setItem(KEY_AKTUELL, JSON.stringify(h)); } catch (e) { /* egal */ }
+    }
+    function zurueckGekommen() {
+      let nav = null;
+      try { nav = performance.getEntriesByType('navigation')[0]; } catch (e) { nav = null; }
+      if (!nav || nav.type !== 'back_forward') return false;
+      let x = null;
+      try { x = JSON.parse(sessionStorage.getItem(KEY_AKTUELL) || 'null'); } catch (e) { x = null; }
+      if (!x || !x.hand) return false;
+      const st = history.state || {};
+      if (st.trainer === 'historie') { h = x; zeigeHistorie(); return true; }
+      if (x.liste) zeigeVorbei(x); else { h = x; zeigeHand(); }
+      return true;
+    }
 
     // Eine schon ausgewertete Hand zeigen (aus der History oder nach dem Ausspielen).
     function zeigeVorbei(x) {
       laeuft++;
       h = x;
+      merkeAktuell();
       $('historie').hidden = true;
       $('runde').hidden = false;
       $('lage').innerHTML = h.geschoben ? 'Dein Partner hatte <b>geschoben</b>.' : 'Du warst <b>Vorhand</b>.';
@@ -297,6 +344,7 @@
     }
 
     function zeigeHand() {
+      merkeAktuell();
       $('historie').hidden = true;
       $('runde').hidden = false;
       $('lage').innerHTML = h.geschoben
@@ -356,6 +404,7 @@
       h.verlust = Math.max(0, (beste.diff - meine.diff) / 2);
       h.sterne = h.verlust <= 2.5 ? 3 : h.verlust <= 8 ? 2 : h.verlust <= 16 ? 1 : 0;
       merkeInHistorie(h);
+      merkeAktuell();
       zeigeAuswertung(h);
     }
 
@@ -516,9 +565,10 @@
       return true;
     }
 
-    // ?historie=1 (aus dem Konto-Menü): gleich die angeschauten Hände
-    if (new URLSearchParams(location.search).has('historie')) { history.replaceState(null, '', location.pathname); zeigeHistorie(); }
-    else if (!zurueckVomAusspielen()) neueHand();
+    // ?historie=1 (aus dem Konto-Menü): gleich die angeschauten Hände –
+    // «Zurück» verlässt dann die Seite (start).
+    if (new URLSearchParams(location.search).has('historie')) { history.replaceState({ trainer: 'historie', start: true }, '', location.pathname); zeigeHistorie(); }
+    else if (!zurueckVomAusspielen() && !zurueckGekommen()) neueHand();
   })();
   </script>
   <script type="module" src="jass-konto.js"></script>
