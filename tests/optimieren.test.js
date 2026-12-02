@@ -82,3 +82,23 @@ test('Durchgang mit Gedanken: als Partie für den Verlauf', () => {
   assert.deepEqual(v.summe, lauf.punkte);
   assert.match(O.werteHtml({ schnitt: 100, gespielt: 90, partie }), /data-optimiert-ansehen/);
 });
+
+test('gespielte Partie: jede Runde einzeln optimiert und als Partie ansehbar', () => {
+  const h2 = J.verteile(J.zufall(99));
+  const runde = (nr, hh, wahl) => ({ nr, ansager: nr % 4, haende: hh, ansagen: [{ s: nr % 4, wahl }], zuege: [] });
+  const partie = {
+    id: 'p1', start: 1, ende: 2, regeln: {}, spieler: [{ name: 'Du', typ: 'mensch' }, { name: 'A', typ: 'schwer' }, { name: 'B', typ: 'schwer' }, { name: 'C', typ: 'schwer' }],
+    runden: [runde(0, haende, 'T2'), runde(1, h2, 'OBE')],
+  };
+  const erg = O.nachspielen(partie.regeln, partie.runden[1], 'schnell');
+  assert.equal(erg.code, 'OBE');
+  partie.optimiertRunden = { 1: Object.assign(O.zusammenfassen([erg]), { zeit: 3 }) };
+  const p = O.alsPartie(partie, 1);
+  assert.equal(p.id, 'p1-optimiert-1');
+  assert.equal(p.optimiertVon, 'p1');
+  assert.equal(p.runden.length, 1);
+  assert.equal(p.runden[0].nr, 1);
+  assert.deepEqual(p.runden[0].haende, h2);
+  assert.equal(p.runden[0].zuege.length, 36);
+  assert.ok(p.spieler.every((x) => x.typ === 'schwer'));
+});

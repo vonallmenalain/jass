@@ -66,6 +66,7 @@
     .grund .werte { color: var(--muted); font-size: 12px; margin-top: 3px; }
     .grund .annahme { margin-top: 4px; }
     .knopf-reihe { display: flex; flex-wrap: wrap; gap: 6px; }
+    .drei-werte.zwei-werte { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .analyse { border: 1px solid rgba(250, 204, 21, .4); background: rgba(250, 204, 21, .07); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
     .analyse-kopf { font-weight: 800; font-size: 13px; }
     .analyse-kopf small { font-weight: 600; color: var(--muted); }
@@ -340,6 +341,7 @@
           <button class="btn-ghost btn-klein" type="button" id="zurListe">Alle Partien</button>
         </div>
         ${p.notizen && p.notizen.length ? `<div class="stack" style="gap:6px">${p.notizen.map((n) => `<div class="notiz">🚩 Runde ${n.runde + 1}${n.stich != null ? ', Stich ' + (n.stich + 1) : ', Ansage'}: ${esc(n.text)}</div>`).join('')}</div>` : ''}
+        <div data-optimieren-partie>${partieOptimiertHtml(p)}</div>
         ${p.runden.length > 1 || (V.quelleVon(p) !== 'trainer' && !p.optimiertVon) ? `<div class="runden-tabs segmente">${p.runden.map((x, i) => `<button type="button" data-runde="${i}" class="${i === rundeIndex ? 'aktiv' : ''}">Runde ${x.nr + 1}</button>`).join('')}</div>` : ''}
       </div>`;
       $('ansicht').innerHTML = kopf + trainerHtml(p) + (r ? rundeHtml(p, r) : '<div class="panel"><p class="muted">Noch keine Runde.</p></div>');
@@ -427,6 +429,7 @@
       return `<div class="panel stack">
           <h2>Runde ${r.nr + 1} · ${esc(titel)}</h2>
           ${ab ? `<p class="muted">Ergebnis: ${esc(teamName(p, 0))} ${ab.total[0]} · ${esc(teamName(p, 1))} ${ab.total[1]}</p>` : ''}
+          ${optimierbar(p, r) ? `<div data-optimieren-platz="${r.nr}">${rundeOptimiertHtml(p, r)}</div>` : ''}
           <h3>Ansage</h3><div class="ansage-liste">${ansagen || '<span class="muted">–</span>'}</div>
           ${notizen.filter((n) => n.stich == null).map((n) => `<div class="notiz">🚩 ${esc(n.text)}</div>`).join('')}
         </div>
@@ -446,6 +449,7 @@
       a.querySelectorAll('[data-markieren]').forEach((b) => b.addEventListener('click', () => markiere(Number(b.dataset.markieren))));
       a.querySelectorAll('[data-analysieren]').forEach((b) => b.addEventListener('click', () => analysiere(Number(b.dataset.analysieren), Number(b.dataset.sitz))));
       a.querySelectorAll('[data-analyse-platz]').forEach(verbindeAnalyse);
+      verbindeOptimieren();
       $('zurListe').addEventListener('click', zurListe);
       $('herunterladen').addEventListener('click', herunterladen);
       if ($('teilen')) $('teilen').addEventListener('click', teilen);
@@ -457,6 +461,106 @@
         V.loesche(partie.id);
         zurListe();
       });
+    }
+
+    // ------------------------------------------------ Runde optimieren
+    // Wie im Training: dieselben Karten, dieselbe Ansage, aber auf allen
+    // vier Plätzen spielt der Computer – 8 Durchgänge, davon der Schnitt.
+    // Gerechnet wird so genau, wie die Partie gespielt wurde (Rechentiefe
+    // der Partie); das dauert, ist dafür präzise. Ergebnis je Runde in
+    // partie.optimiertRunden[nr].
+
+    const optimierbar = (p, r) => V.quelleVon(p) === 'spiel' && !p.optimiertVon && !!r.abrechnung
+      && (r.ansagen || []).some((a) => a.wahl !== 'SCHIEBEN') && (r.zuege || []).length === 36;
+    const optimierenLaeuft = new Map();   // «id|nr» → Anteil 0..1
+    const optimierenTiefe = (p) => (p.rechnen && B.rechentiefe(p.rechnen) ? p.rechnen : 'maximal');
+    const vergleichSatz = (d) => (d >= 5 ? `Der Computer holt mit genau diesen Karten im Schnitt ${d} Punkte mehr.`
+      : d <= -5 ? `${-d} Punkte mehr als der Computer im Schnitt mit genau diesen Karten.`
+        : 'So gut wie der Computer mit genau diesen Karten.');
+
+    function rundeOptimiertHtml(p, r) {
+      const gespielt = r.abrechnung.total[0];
+      const o = (p.optimiertRunden || {})[r.nr];
+      const lauf = optimierenLaeuft.get(p.id + '|' + r.nr);
+      let feld;
+      if (o) {
+        feld = `<button type="button" class="optimiert" data-optimiert-runde="${r.nr}" aria-label="So spielt der Computer"><span>Optimiert ›</span><b>${o.punkte[0]}</b>${o.laeufe && o.laeufe.length > 1 ? `<small>${o.min}–${o.max}</small>` : ''}</button>`;
+      } else if (lauf != null) {
+        feld = `<div class="optimiert"><span>Optimiert</span><b class="rechnet">…</b><i class="fortschritt"><i style="width:${Math.round(100 * lauf)}%"></i></i></div>`;
+      } else {
+        feld = `<div class="optimiert"><span>Optimiert</span><button class="btn btn-klein" type="button" data-optimieren-runde="${r.nr}">Optimieren</button></div>`;
+      }
+      const satz = o ? vergleichSatz(o.punkte[0] - gespielt)
+        : lauf != null ? `Der Computer spielt deine Runde ${O.DURCHGAENGE}-mal durch (Rechentiefe ${esc(optimierenTiefe(p))}) – das dauert ein paar Minuten.` : '';
+      return `<div class="drei-werte zwei-werte"><div><span>Gespielt</span><b>${gespielt}</b></div>${feld}</div>${satz ? `<p class="muted klein">${satz}</p>` : ''}`;
+    }
+
+    function partieOptimiertHtml(p) {
+      const runden = (p.runden || []).filter((r) => optimierbar(p, r));
+      if (!runden.length) return '';
+      const fertig = runden.filter((r) => (p.optimiertRunden || {})[r.nr]);
+      const laeuft = runden.some((r) => optimierenLaeuft.has(p.id + '|' + r.nr));
+      if (fertig.length === runden.length) {
+        const gespielt = runden.reduce((a, r) => a + r.abrechnung.total[0], 0);
+        const opt = runden.reduce((a, r) => a + p.optimiertRunden[r.nr].punkte[0], 0);
+        return `<p class="muted klein">Optimiert: Der Computer holt mit euren Karten in ${runden.length === 1 ? 'dieser Runde' : 'allen ' + runden.length + ' Runden'} im Schnitt <b>${opt}</b> Punkte, gespielt habt ihr <b>${gespielt}</b>.</p>`;
+      }
+      if (laeuft) return `<p class="muted klein">Optimiere … ${fertig.length} von ${runden.length} Runden fertig.</p>`;
+      const offen = runden.length - fertig.length;
+      return `<button class="btn-ghost btn-klein" type="button" data-alle-optimieren style="align-self:flex-start">Optimieren: ${offen === 1 ? 'die Runde' : (fertig.length ? 'die übrigen ' : 'alle ') + offen + ' Runden'} durchrechnen</button>`;
+    }
+
+    // Die beiden Felder neu zeichnen, ohne die ganze Ansicht (offene Stiche bleiben).
+    function zeigeOptimierenStand(p) {
+      if (partie !== p) return;
+      const kopf = document.querySelector('[data-optimieren-partie]');
+      if (kopf) kopf.innerHTML = partieOptimiertHtml(p);
+      const r = p.runden[rundeIndex];
+      const platz = r && document.querySelector(`[data-optimieren-platz="${r.nr}"]`);
+      if (platz) platz.innerHTML = rundeOptimiertHtml(p, r);
+      verbindeOptimieren();
+    }
+
+    function optimiereRunde(p, nr) {
+      const i = p.runden.findIndex((r) => r.nr === nr);
+      const schluessel = p.id + '|' + nr;
+      if (i < 0 || optimierenLaeuft.has(schluessel) || (p.optimiertRunden || {})[nr]) return Promise.resolve();
+      optimierenLaeuft.set(schluessel, 0);
+      zeigeOptimierenStand(p);
+      const darfSpeichern = gespeichert && !fremd;
+      return O.starte(p, (anteil) => {
+        optimierenLaeuft.set(schluessel, anteil);
+        const balken = partie === p && document.querySelector(`[data-optimieren-platz="${nr}"] .fortschritt i`);
+        if (balken) balken.style.width = Math.round(100 * anteil) + '%';
+      }, O.DURCHGAENGE, { runde: i, rechnen: optimierenTiefe(p) }).then((erg) => {
+        p.optimiertRunden = Object.assign({}, p.optimiertRunden, { [nr]: Object.assign(erg, { zeit: Date.now() }) });
+        if (darfSpeichern) V.speichere(p);
+      }).catch(() => { toast('Optimieren ging nicht'); }).finally(() => {
+        optimierenLaeuft.delete(schluessel);
+        zeigeOptimierenStand(p);
+      });
+    }
+
+    async function alleOptimieren(p) {
+      for (const r of p.runden.filter((x) => optimierbar(p, x))) await optimiereRunde(p, r.nr);
+    }
+
+    // Der typische Durchgang des Computers für eine Runde – wie im Training.
+    function zeigeRundeOptimiert(p, nr) {
+      const i = p.runden.findIndex((r) => r.nr === nr);
+      if (i < 0 || !(p.optimiertRunden || {})[nr]) return;
+      partieAlsSchritt(p);
+      ansichtScroll = window.scrollY;
+      history.pushState({ ansicht: gespeichert ? p.id : 'datei', optimiert: true, runde: i }, '');
+      if (!gespeichert) dateiPartie = p;
+      oeffne(O.alsPartie(p, i), false);
+    }
+
+    function verbindeOptimieren() {
+      const a = $('ansicht');
+      a.querySelectorAll('[data-optimieren-runde]').forEach((b) => { b.onclick = () => optimiereRunde(partie, Number(b.dataset.optimierenRunde)); });
+      a.querySelectorAll('[data-optimiert-runde]').forEach((b) => { b.onclick = () => zeigeRundeOptimiert(partie, Number(b.dataset.optimiertRunde)); });
+      a.querySelectorAll('[data-alle-optimieren]').forEach((b) => { b.onclick = () => alleOptimieren(partie); });
     }
 
     // ------------------------------------------- Meinen Zug analysieren
@@ -710,8 +814,14 @@
     // eigener Schritt – Zurück führt zur Partie.
     let dateiPartie = null;
     let ansichtScroll = 0;
+    // Direkt über ?p=… geöffnet: die Partie als Schritt in der Geschichte
+    // merken, damit Zurück aus der optimierten Ansicht zu ihr führt.
+    function partieAlsSchritt(p) {
+      if (!(history.state && history.state.ansicht)) history.replaceState({ ansicht: gespeichert ? p.id : 'datei', direkt: true }, '');
+    }
     function zeigeOptimiert(p) {
       if (!p || !p.optimiert) return;
+      partieAlsSchritt(p);
       ansichtScroll = window.scrollY;
       history.pushState({ ansicht: gespeichert ? p.id : 'datei', optimiert: true }, '');
       if (!gespeichert) dateiPartie = p;
@@ -726,7 +836,8 @@
       }
       const basis = st.ansicht === 'datei' ? dateiPartie : V.lade(st.ansicht);
       if (!basis) return;
-      const ziel = st.optimiert && basis.optimiert ? O.alsPartie(basis) : basis;
+      const rundeOpt = st.optimiert && st.runde != null && basis.runden[st.runde] && (basis.optimiertRunden || {})[basis.runden[st.runde].nr];
+      const ziel = rundeOpt ? O.alsPartie(basis, st.runde) : st.optimiert && basis.optimiert ? O.alsPartie(basis) : basis;
       if (partie && partie.id === ziel.id) return;
       const zurueckZurPartie = !!(partie && partie.optimiertVon && !st.optimiert);
       oeffne(ziel, !st.optimiert && st.ansicht !== 'datei');
@@ -734,7 +845,7 @@
     });
     $('zurueckLink').addEventListener('click', (e) => {
       const st = history.state || {};
-      if (st.auswahl || st.ansicht) { e.preventDefault(); history.back(); }
+      if (st.auswahl || (st.ansicht && !st.direkt)) { e.preventDefault(); history.back(); }
     });
 
     function toast(text) {
