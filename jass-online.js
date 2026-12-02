@@ -16,7 +16,7 @@
  * nächste Mitspieler. Wer mitspielt, meldet sich anonym an (Firebase Auth),
  * damit die Datenbank weiss, wem welcher Platz gehört.
  */
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, signInAnonymously, onAuthStateChanged, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getDatabase, ref, set, update, onValue, onDisconnect, connectDatabaseEmulator } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
@@ -41,7 +41,7 @@ const KONFIG = {
 
 const params = new URLSearchParams(location.search);
 const EMULATOR = params.has('emulator') && ['localhost', '127.0.0.1'].includes(location.hostname);
-const app = initializeApp(KONFIG);
+const app = getApps()[0] || initializeApp(KONFIG);
 const auth = getAuth(app);
 const db = getDatabase(app);
 if (EMULATOR) {
@@ -169,7 +169,10 @@ onAuthStateChanged(auth, (nutzer) => {
   }
 });
 
-signInAnonymously(auth).catch((e) => {
+// Wer schon angemeldet ist – mit Konto (jass-konto.js) oder anonym –,
+// bleibt es. Sonst anonym anmelden.
+new Promise((ok) => { const ab = onAuthStateChanged(auth, (u) => { ab(); ok(u); }); })
+  .then((u) => (u ? null : signInAnonymously(auth))).catch((e) => {
   const aus = /operation-not-allowed|admin-restricted-operation|configuration-not-found/.test(e.code || '');
   fehler(aus
     ? '<b>Die anonyme Anmeldung ist in Firebase noch nicht eingeschaltet.</b><br>Firebase-Console → Authentication → Anmeldemethode → <i>Anonym</i> aktivieren (siehe FIREBASE.md).'

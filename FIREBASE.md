@@ -5,8 +5,8 @@ Projekt: **`jassen-bc258`**
 | Dienst | wofür | Regeln |
 |---|---|---|
 | Firestore | Turniere (`turnier.html`, `turnier-allgemein.html`) | `firestore.rules`, von Hand in die Console kopiert |
-| Realtime Database | Online spielen (`jass-online.html`) | `database.rules.json`, **veröffentlicht die GitHub Action** |
-| Authentication (anonym) | damit die Datenbank weiss, wem welcher Platz gehört | – |
+| Realtime Database | Online spielen (`jass-online.html`), Verlauf und Konten (`jass-konto.js`) | `database.rules.json`, **veröffentlicht die GitHub Action** |
+| Authentication | anonym (jedes Gerät), freiwillig mit Google, E-Mail + Passwort oder E-Mail-Link | – |
 
 Die Realtime Database liegt in Belgien:
 `https://jassen-bc258-default-rtdb.europe-west1.firebasedatabase.app`
@@ -73,6 +73,63 @@ Für Turniere ist die Grenze von **100 Geräten gleichzeitig** die, auf die man
 achten muss: Das sind 25 Tische mit vier Menschen – oder mehr Tische, wenn
 Computer mitspielen. Alte Tische bleiben liegen; bei 20 KB pro Tisch muss
 man sie lange nicht aufräumen.
+
+## Konto und Verlauf (`jass-konto.js`)
+
+Jedes Gerät meldet sich anonym an – ohne dass man etwas merkt. Anmelden ist
+freiwillig (Konto-Knopf oben rechts auf der Startseite → `konto.html`):
+mit Google, mit E-Mail und Passwort oder mit einem Link per E-Mail. Ein
+anonymes Konto wird dabei **verknüpft**: Die uid bleibt, der Verlauf ist
+schon da. Gibt es das Konto schon (anderes Gerät), wird dorthin gewechselt
+und der Verlauf dieses Geräts kommt mit. Nach dem Abmelden ist das Gerät
+wieder anonym; was schon im Browser liegt, wird für das neue anonyme Konto
+nicht nochmals hochgeladen.
+
+```
+verlaufIndex/<uid>/<id>   Kurzfassung einer Partie (JassVerlauf.indexEintrag):
+                          zeit, ende, quelle, art, titel, runden,
+                          n + notizen (die Markierungen als JSON-Text), groesse
+verlaufDaten/<uid>/<id>   die ganze Partie als JSON-Text (bis 3 MB)
+trainer/<uid>/<id>        eine angeschaute Hand im Trumpf-Trainer (JSON-Text)
+konten/<uid>              { zuletzt, anonym, email?, name?, anbieter? }
+admins/<uid>              true – nur in der Console zu setzen
+```
+
+| wer | darf |
+|---|---|
+| jedes Konto (auch anonym) | den eigenen Teil lesen und schreiben, einzeln löschen |
+| Admin (`admins/<uid>` = `true`) | alles unter `konten`, `verlaufIndex`, `verlaufDaten`, `trainer` **lesen** |
+| niemand | sich selbst zum Admin machen, fremde Verläufe schreiben |
+
+Abgeglichen wird, was sich im Browser geändert hat (eine Prüfsumme pro
+Partie und Hand). Während einer Partie wird erst hochgeladen, wenn eine
+halbe Minute Ruhe ist oder die Seite verlassen wird. Von Hand gelöschte
+Partien werden auch im Konto gelöscht; was der Browser nur aus Platzmangel
+vergisst, bleibt im Konto.
+
+`admin.html` lädt alle Kurzfassungen auf einmal (etwa 0,5 KB pro Partie)
+und zeigt Markierungen, Partien und Konten. Eine Partie öffnet sich in
+`verlauf.html?konto=<uid>&p=<id>` – nur zum Lesen, ohne «Markieren».
+
+Platz im Gratis-Tarif: Eine Partie über 4 Runden ist mit den Gedanken der
+Computer etwa 20–60 KB gross. 1 GB reicht für grob 20'000 Partien.
+
+### Einzurichten (einmal)
+
+1. **Anmeldearten einschalten**: Authentication → Anmeldemethode → Google,
+   E-Mail/Passwort (mit *E-Mail-Link (Anmeldung ohne Passwort)*) und Anonym.
+2. **Domains freigeben**: Authentication → Einstellungen → *Autorisierte
+   Domains* → die Adresse der App hinzufügen (`jass.alae.app`, dazu die
+   Netlify-Adresse, falls die App auch dort benutzt wird). Ohne das gehen
+   Google und der E-Mail-Link nicht («Diese Adresse ist in Firebase noch
+   nicht freigegeben»). Deploy-Vorschauen von Netlify haben je eine eigene
+   Adresse – zum Testen dort einzeln hinzufügen.
+3. **Admin festlegen**: Mit dem Admin-Konto anmelden, auf `konto.html` die
+   *Konto-ID* abschreiben. Dann Realtime Database → *Daten* → beim obersten
+   Eintrag *+* → Schlüssel `admins`, darin Schlüssel `<Konto-ID>`, Wert
+   `true` (als Boolean). Danach zeigt das Konto-Menü «🛡 Admin».
+   Die Admin-E-Mail steht absichtlich nicht im Code – das Repository ist
+   öffentlich.
 
 ## Die Regeln fahren von selbst nach Firebase
 
@@ -145,7 +202,12 @@ npm ci
 npm run test:regeln    # die Regeln im Emulator, wie in der Action
 npm run test:online    # ein ganzes Online-Spiel mit drei Browsern (Playwright)
 npm run test:lobby     # offene Tische, privat/öffentlich, Plätze tauschen, Tisch schliessen
+npm run test:konto     # anonym spielen, Konto erstellen, zweites Gerät, Admin, abmelden
 ```
+
+`test:konto` legt die Bilder in `werkzeuge/bilder-konto/` ab. Die Seiten
+sprechen die Emulatoren an, sobald eine Seite einmal mit `?emulator=1`
+geöffnet wurde (nur auf `localhost`/`127.0.0.1`, gilt für den Tab).
 
 `test:online` startet einen kleinen Webserver, lädt die Regeln in den
 Emulator, lässt Papa einen Tisch eröffnen, Mia und Tim beitreten, und spielt

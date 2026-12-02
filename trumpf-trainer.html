@@ -207,7 +207,22 @@
       const i = l.findIndex((y) => y.id === x.id);
       if (i >= 0) l[i] = eintrag; else l.unshift(eintrag);
       E.schreibe(KEY_HISTORIE, l.slice(0, HISTORIE_MAX));
+      window.dispatchEvent(new CustomEvent('jass-trainer-gespeichert', { detail: { id: x.id } }));
     }
+
+    // Mit Konto: die Hände von anderen Geräten dazunehmen.
+    window.addEventListener('jass-konto', (e) => {
+      const z = e.detail || {};
+      if (!z.uid || z.anonym || !window.JassKonto) return;
+      window.JassKonto.trainerHolen().then((oben) => {
+        const l = historie();
+        const da = new Set(l.map((x) => x.id));
+        const neu = oben.filter((x) => x && x.id && x.hand && x.liste && !da.has(x.id));
+        if (!neu.length) return;
+        E.schreibe(KEY_HISTORIE, l.concat(neu).sort((a, b) => (b.zeit || 0) - (a.zeit || 0)).slice(0, HISTORIE_MAX));
+        if (!$('historie').hidden) zeigeHistorie();
+      }).catch(() => {});
+    });
 
     let historieAnzahl = 30;
     function zeigeHistorie() {
@@ -251,6 +266,9 @@
       if ($('historieLeeren')) $('historieLeeren').addEventListener('click', () => {
         if (!confirm('Alle angeschauten Hände aus der Liste löschen?')) return;
         E.schreibe(KEY_HISTORIE, []);
+        // auch im Konto (jass-konto.js)
+        E.schreibe('jass-konto-trainer-leeren-v1', true);
+        window.dispatchEvent(new CustomEvent('jass-trainer-gespeichert', { detail: {} }));
         zeigeHistorie();
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -498,9 +516,12 @@
       return true;
     }
 
-    if (!zurueckVomAusspielen()) neueHand();
+    // ?historie=1 (aus dem Konto-Menü): gleich die angeschauten Hände
+    if (new URLSearchParams(location.search).has('historie')) { history.replaceState(null, '', location.pathname); zeigeHistorie(); }
+    else if (!zurueckVomAusspielen()) neueHand();
   })();
   </script>
+  <script type="module" src="jass-konto.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

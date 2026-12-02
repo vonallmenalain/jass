@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0e13" />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml" />
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta property="og:site_name" content="Jass" />
+  <meta property="og:title" content="Admin" />
+  <meta property="og:image" content="https://jass.alae.app/icons/teilen.png" />
+  <meta property="og:image:width" content="600" />
+  <meta property="og:image:height" content="600" />
+  <meta property="og:type" content="website" />
+  <link rel="manifest" href="app.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" />
+  <link rel="stylesheet" href="jass-design.css" />
+  <script src="jass-design.js"></script>
+  <title>Admin</title>
+  <link rel="stylesheet" href="jass-ui.css" />
+  <style>
+    .zahlen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+    .zahlen div { background: rgba(255, 255, 255, .05); border-radius: 14px; padding: 10px 4px; }
+    .zahlen strong { display: block; font-size: 22px; }
+    .zahlen span { font-size: 11.5px; color: var(--muted); }
+    .eintrag {
+      display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 14px;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, .03); color: var(--text); text-decoration: none;
+    }
+    .eintrag:hover, .eintrag:focus-visible { border-color: var(--accent); outline: none; }
+    .eintrag .kopf { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+    .eintrag .wer { font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .eintrag .text { font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+    .eintrag .notiz-text { background: rgba(254, 121, 113, .1); border: 1px solid rgba(254, 121, 113, .35); border-radius: 10px; padding: 6px 8px; font-size: 14px; }
+    .marke { display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(250, 204, 21, .16); color: #ff9d96; margin-right: 4px; }
+    .liste { display: flex; flex-direction: column; gap: 8px; }
+    .suche { width: 100%; }
+  </style>
+</head>
+<body>
+  <div class="app" style="--max: 760px">
+    <div class="topbar">
+      <a class="icon-btn" href="konto.html" aria-label="Zurück">←</a>
+      <div class="topbar-titel"><span class="eyebrow">Jass</span><h1>Admin</h1></div>
+    </div>
+    <div class="stack" id="inhalt"><div class="panel"><p class="muted">Lade …</p></div></div>
+  </div>
+
+  <script type="module">
+    import './jass-konto.js';
+    const K = window.JassKonto;
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const datum = (ms) => (ms ? new Date(ms).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–');
+
+    let konten = {}, partien = [], notizen = [], trainerZahl = {};
+    let ansicht = 'markierungen', quelle = 'alle', suche = '', anzahl = 100;
+
+    function wer(uid) {
+      const k = konten[uid] || {};
+      if (!k.anonym && (k.email || k.name)) return k.email || k.name;
+      return 'anonym · ' + uid.slice(0, 6);
+    }
+    const art = (e) => (e.quelle !== 'trainer' ? '' : `<span class="marke">${e.art === 'helfer' ? '🃏 Helfer' : e.art === 'quick' ? '⚡ Quick' : '🎯 Trainer'}</span>`);
+    const link = (e, n) => `verlauf.html?konto=${encodeURIComponent(e.uid)}&p=${encodeURIComponent(e.id)}${n ? `&runde=${n.runde}${n.stich != null ? '&stich=' + n.stich : ''}` : ''}&von=admin`;
+
+    async function laden() {
+      const z = await K.bereit;
+      if (!z.admin) {
+        $('inhalt').innerHTML = `<div class="panel stack"><p><b>Kein Zugriff.</b></p>
+          <p class="muted">Diese Seite ist nur für den Admin. Melde dich auf der <a href="konto.html">Konto-Seite</a> mit dem Admin-Konto an.</p>
+          ${z.anonym ? '' : `<p class="muted klein">Admin wird ein Konto in der Firebase-Console: Realtime Database → <code>admins</code> → <code>${esc(z.uid)}</code> = <code>true</code> (siehe FIREBASE.md).</p>`}</div>`;
+        return;
+      }
+      const [k, index, trainer] = await Promise.all([K.alleKonten(), K.alleIndex(), K.alleTrainer()]);
+      konten = k || {};
+      trainerZahl = {};
+      for (const [uid, l] of Object.entries(trainer || {})) trainerZahl[uid] = Object.keys(l || {}).length;
+      // Dieselbe Partie kann in zwei Konten liegen (anonym gespielt, später
+      // angemeldet): nur einmal zeigen, lieber beim angemeldeten Konto.
+      const nachId = new Map();
+      for (const [uid, l] of Object.entries(index || {})) {
+        for (const [id, e] of Object.entries(l || {})) {
+          const x = Object.assign({ uid, id }, e);
+          const alt = nachId.get(id);
+          if (!alt || vergleiche(x, alt) > 0) nachId.set(id, x);
+        }
+      }
+      partien = Array.from(nachId.values()).sort((a, b) => (b.zeit || 0) - (a.zeit || 0));
+      notizen = [];
+      for (const e of partien) {
+        if (!e.notizen) continue;
+        let l = [];
+        try { l = JSON.parse(e.notizen); } catch (x) { l = []; }
+        for (const n of l) notizen.push({ e, n });
+      }
+      notizen.sort((a, b) => (b.n.zeit || b.e.zeit || 0) - (a.n.zeit || a.e.zeit || 0));
+      if (!notizen.length) ansicht = 'partien';
+      zeichne();
+    }
+
+    // Welche von zwei gleichen Partien zeigen? Zuerst die des angemeldeten
+    // Kontos, dann die mit mehr Markierungen, dann die grössere (neuere).
+    function vergleiche(a, b) {
+      const rang = (y) => [(konten[y.uid] || {}).anonym === false ? 1 : 0, y.n || 0, y.groesse || 0];
+      const ra = rang(a), rb = rang(b);
+      for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i];
+      return 0;
+    }
+
+    function passt(e) {
+      if (quelle !== 'alle' && e.quelle !== quelle) return false;
+      if (!suche) return true;
+      return (wer(e.uid) + ' ' + (e.titel || '')).toLowerCase().includes(suche);
+    }
+
+    function zeichne() {
+      const angemeldet = Object.values(konten).filter((k) => k && k.anonym === false).length;
+      const seg = (w, t) => `<button type="button" data-ansicht="${w}" class="${ansicht === w ? 'aktiv' : ''}">${t}</button>`;
+      const qu = (w, t) => `<button type="button" data-quelle="${w}" class="${quelle === w ? 'aktiv' : ''}">${t}</button>`;
+      let liste = '';
+      if (ansicht === 'markierungen') {
+        const l = notizen.filter(({ e, n }) => passt(e) || (suche && n.text.toLowerCase().includes(suche)));
+        liste = l.length ? l.slice(0, anzahl).map(({ e, n }) => `<a class="eintrag" href="${link(e, n)}">
+            <span class="kopf"><span class="wer">${esc(wer(e.uid))}</span><span>${esc(datum(n.zeit || e.zeit))}</span></span>
+            <span class="notiz-text">🚩 ${n.stich != null ? 'Runde ' + (n.runde + 1) + ', Stich ' + (n.stich + 1) : 'Runde ' + (n.runde + 1) + ', Ansage'}: ${esc(n.text)}</span>
+            <span class="muted klein">${art(e)}${esc(e.titel || '')}</span>
+          </a>`).join('') + (l.length > anzahl ? '<button class="btn-ghost btn-voll" type="button" id="mehr">Mehr zeigen</button>' : '')
+          : '<p class="muted">Keine Markierungen.</p>';
+      } else if (ansicht === 'partien') {
+        const l = partien.filter(passt);
+        liste = l.length ? l.slice(0, anzahl).map((e) => `<a class="eintrag" href="${link(e)}">
+            <span class="kopf"><span class="wer">${esc(wer(e.uid))}</span><span>${esc(datum(e.zeit))}${e.ende ? '' : ' · läuft'}</span></span>
+            <span class="text">${art(e)}${esc(e.titel || '')}${e.quelle !== 'trainer' && e.runden ? ' · ' + e.runden + (e.runden === 1 ? ' Runde' : ' Runden') : ''}${e.n ? ' · 🚩 ' + e.n : ''}</span>
+          </a>`).join('') + (l.length > anzahl ? '<button class="btn-ghost btn-voll" type="button" id="mehr">Mehr zeigen</button>' : '')
+          : '<p class="muted">Keine Partien.</p>';
+      } else {
+        const zahl = {};
+        for (const e of partien) zahl[e.uid] = (zahl[e.uid] || 0) + 1;
+        const uids = Array.from(new Set(Object.keys(konten).concat(Object.keys(zahl)))).filter((u) => !suche || wer(u).toLowerCase().includes(suche))
+          .sort((a, b) => ((konten[b] || {}).zuletzt || 0) - ((konten[a] || {}).zuletzt || 0));
+        liste = uids.length ? uids.map((u) => `<div class="eintrag">
+            <span class="kopf"><span class="wer">${esc(wer(u))}</span><span>zuletzt ${esc(datum((konten[u] || {}).zuletzt))}</span></span>
+            <span class="text">${zahl[u] || 0} ${zahl[u] === 1 ? 'Partie' : 'Partien'} · ${trainerZahl[u] || 0} angeschaute Hände${(konten[u] || {}).anonym === false ? ' · angemeldet' + ({ 'google.com': ' mit Google', password: ' mit Passwort', emailLink: ' mit E-Mail-Link' }[(konten[u] || {}).anbieter] || '') : ''}</span>
+          </div>`).join('') : '<p class="muted">Keine Konten.</p>';
+      }
+      $('inhalt').innerHTML = `
+        <div class="panel stack">
+          <div class="zahlen">
+            <div><strong>${partien.length}</strong><span>Partien</span></div>
+            <div><strong>${notizen.length}</strong><span>Markierungen</span></div>
+            <div><strong>${Object.keys(konten).length}</strong><span>Geräte/Konten</span></div>
+            <div><strong>${angemeldet}</strong><span>angemeldet</span></div>
+          </div>
+          <div class="segmente" id="ansichten">${seg('markierungen', '🚩 Markierungen')}${seg('partien', 'Alle Partien')}${seg('konten', 'Konten')}</div>
+          ${ansicht === 'konten' ? '' : `<div class="segmente" id="quellen">${qu('alle', 'Alle')}${qu('spiel', 'Gegen Computer')}${qu('trainer', 'Training')}</div>`}
+          <input class="text-feld suche" type="search" id="suche" placeholder="Suchen: E-Mail, Namen, Text" value="${esc(suche)}" />
+          <button class="btn-ghost btn-klein" type="button" id="neuLaden" style="align-self:flex-start">↻ Neu laden</button>
+        </div>
+        <div class="liste">${liste}</div>`;
+      $('ansichten').addEventListener('click', (e) => { const b = e.target.closest('[data-ansicht]'); if (!b) return; ansicht = b.dataset.ansicht; anzahl = 100; zeichne(); });
+      if ($('quellen')) $('quellen').addEventListener('click', (e) => { const b = e.target.closest('[data-quelle]'); if (!b) return; quelle = b.dataset.quelle; anzahl = 100; zeichne(); });
+      $('suche').addEventListener('input', (e) => {
+        suche = e.target.value.trim().toLowerCase();
+        clearTimeout(zeichne.t);
+        zeichne.t = setTimeout(() => { const pos = e.target.selectionStart; zeichne(); $('suche').focus(); $('suche').setSelectionRange(pos, pos); }, 250);
+      });
+      $('neuLaden').addEventListener('click', () => { $('inhalt').innerHTML = '<div class="panel"><p class="muted">Lade …</p></div>'; laden(); });
+      if ($('mehr')) $('mehr').addEventListener('click', () => { anzahl += 100; zeichne(); });
+    }
+
+    laden().catch((e) => {
+      $('inhalt').innerHTML = `<div class="panel"><p class="muted">Laden ging nicht: ${esc((e && (e.code || e.message)) || e)}</p></div>`;
+    });
+  </script>
+</body>
+</html>

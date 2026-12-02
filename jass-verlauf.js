@@ -18,6 +18,7 @@
  *   JassVerlauf.spielFertig(p, spiel)
  *   JassVerlauf.speichere(p)     → im Browser (localStorage), die letzten 40
  *   JassVerlauf.annahmenText(zug, name, code) → die Annahmen eines Computers als Sätze
+ *   JassVerlauf.indexEintrag(p)  → Kurzfassung fürs Konto (jass-konto.js)
  *   JassVerlauf.lageVorZug(regeln, runde, stich, sitz) → das Spiel, wie es vor
  *                                diesem Zug stand (für «Meinen Zug analysieren»)
  *
@@ -142,12 +143,51 @@
     const liste = alle().filter((x) => x.id !== p.id);
     liste.unshift(p);
     liste.sort((a, b) => b.start - a.start);
-    return schreibeAlle(liste);
+    const ok = schreibeAlle(liste);
+    melde('jass-verlauf-gespeichert', p.id);
+    return ok;
   }
 
   function lade(id) { return alle().find((x) => x.id === id) || null; }
 
-  function loesche(id) { schreibeAlle(alle().filter((x) => x.id !== id)); }
+  // Wer von Hand löscht, löscht auch im Konto (jass-konto.js holt die Liste
+  // ab). Was nur wegen Platzmangel aus dem Browser fällt, bleibt dort.
+  const KEY_LOESCHEN = 'jass-konto-loeschen-v1';
+  function loesche(id) {
+    schreibeAlle(alle().filter((x) => x.id !== id));
+    try {
+      const l = JSON.parse(root.localStorage.getItem(KEY_LOESCHEN) || '[]');
+      if (!l.includes(id)) l.push(id);
+      root.localStorage.setItem(KEY_LOESCHEN, JSON.stringify(l.slice(-500)));
+    } catch (e) { /* egal */ }
+    melde('jass-verlauf-geloescht', id);
+  }
+
+  // Den anderen Teilen der Seite sagen, dass sich etwas geändert hat.
+  function melde(art, id) {
+    try { if (root.dispatchEvent && root.CustomEvent) root.dispatchEvent(new root.CustomEvent(art, { detail: { id } })); } catch (e) { /* egal */ }
+  }
+
+  // Kurzfassung einer Partie für das Konto (verlaufIndex): klein genug,
+  // dass der Admin alle auf einmal laden kann – mit den Markierungen.
+  function indexEintrag(p, json) {
+    const spieler = p.spieler || [];
+    const team = (t) => [t, t + 2].map((s) => anzeigeName((spieler[s] || {}).name || '?')).join(' & ');
+    const summe = p.summe || [0, 0];
+    let notizen = (p.notizen || []).map((n) => ({ runde: n.runde, stich: n.stich == null ? null : n.stich, text: String(n.text || '').slice(0, 600), zeit: n.zeit || 0 }));
+    while (notizen.length && JSON.stringify(notizen).length > 100000) notizen = notizen.slice(1);
+    return {
+      zeit: Number(p.start) || 0,
+      ende: Number(p.ende) || 0,
+      quelle: quelleVon(p),
+      art: String((p.trainer && p.trainer.art) || '').slice(0, 20),
+      titel: (team(0) + ' ' + summe[0] + ' : ' + summe[1] + ' ' + team(1)).slice(0, 200),
+      runden: Math.min(10000, (p.runden || []).length),
+      n: Math.min(1000, notizen.length),
+      notizen: notizen.length ? JSON.stringify(notizen) : '',
+      groesse: (json || JSON.stringify(p)).length,
+    };
+  }
 
   function dateiname(p) {
     const d = new Date(p.start);
@@ -384,7 +424,7 @@
 
   const api = {
     neu, runde, ansage, karte, rundeFertig, spielFertig, notiz, alle, speichere, lade, loesche, dateiname, istPartie, quelleVon, KEY,
-    annahmenText, ichForm, anzeigeName, lageVorZug,
+    annahmenText, ichForm, anzeigeName, lageVorZug, indexEintrag,
     markierungenOffen, markierungsDatei, markiereHeruntergeladen, markierungsDateiname,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

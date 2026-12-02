@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0e13" />
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml" />
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta property="og:site_name" content="Jass" />
+  <meta property="og:title" content="Konto" />
+  <meta property="og:image" content="https://jass.alae.app/icons/teilen.png" />
+  <meta property="og:image:width" content="600" />
+  <meta property="og:image:height" content="600" />
+  <meta property="og:type" content="website" />
+  <link rel="manifest" href="app.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" />
+  <link rel="stylesheet" href="jass-design.css" />
+  <script src="jass-design.js"></script>
+  <title>Konto</title>
+  <link rel="stylesheet" href="jass-ui.css" />
+  <style>
+    .status { display: flex; align-items: center; gap: 12px; }
+    .status .bild {
+      width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+      background: rgba(255, 255, 255, .06); border: 1px solid var(--border); color: var(--muted);
+    }
+    .status .bild.an { color: var(--text); border-color: var(--accent); }
+    .status .bild svg { width: 26px; height: 26px; }
+    .status b { display: block; font-size: 16px; overflow-wrap: anywhere; }
+    .google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #1f1f1f; }
+    .google svg { width: 18px; height: 18px; }
+    .trenner { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+    .trenner::before, .trenner::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .meldung { border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+    .meldung.fehler { background: rgba(248, 113, 113, .1); border: 1px solid rgba(248, 113, 113, .45); }
+    .meldung.ok { background: rgba(74, 222, 128, .08); border: 1px solid rgba(74, 222, 128, .4); }
+    .link-knopf { background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: 13px; cursor: pointer; padding: 0; align-self: flex-start; }
+    .uid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app" style="--max: 520px">
+    <div class="topbar">
+      <a class="icon-btn" href="index.html" aria-label="Zurück">←</a>
+      <div class="topbar-titel"><span class="eyebrow">Jass</span><h1>Konto</h1></div>
+    </div>
+
+    <section class="panel stack">
+      <div class="status">
+        <div class="bild" id="bild"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2" fill="currentColor"/><path d="M3.8 20.4c.9-4.1 4.2-6.4 8.2-6.4s7.3 2.3 8.2 6.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+        <div><b id="wer">Verbinde …</b><span class="muted klein" id="werDazu"></span></div>
+      </div>
+      <div class="meldung" id="meldung" hidden></div>
+    </section>
+
+    <!-- Nicht angemeldet -->
+    <section class="panel stack" id="anmelden" hidden>
+      <p class="muted klein">Ohne Konto bleibt alles wie bisher. Mit Konto liegen deine gespielten Partien, die angeschauten Hände und deine Markierungen in deinem Konto – auf jedem Gerät, auf dem du dich anmeldest. Was du bisher auf diesem Gerät gespielt hast, kommt mit.</p>
+      <button class="btn btn-voll google" type="button" id="google">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+        Mit Google anmelden
+      </button>
+      <div class="trenner">oder mit E-Mail</div>
+      <input class="text-feld" type="email" id="email" placeholder="E-Mail" autocomplete="email" />
+      <input class="text-feld" type="password" id="passwort" placeholder="Passwort (mind. 6 Zeichen)" autocomplete="current-password" />
+      <div class="zwei">
+        <button class="btn" type="button" id="emailAnmelden">Anmelden</button>
+        <button class="btn-ghost" type="button" id="emailErstellen">Konto erstellen</button>
+      </div>
+      <button class="link-knopf" type="button" id="vergessen">Passwort vergessen?</button>
+      <div class="trenner">oder ohne Passwort</div>
+      <button class="btn-ghost btn-voll" type="button" id="linkSenden">Anmelde-Link per E-Mail schicken</button>
+      <p class="muted klein">Gespielte Partien und Markierungen werden – auch ohne Konto, anonym – in der Jass-Datenbank gespeichert, damit sie ausgewertet werden können.</p>
+    </section>
+
+    <!-- Link aus der E-Mail auf einem anderen Gerät geöffnet -->
+    <section class="panel stack" id="linkEmail" hidden>
+      <p>Mit welcher E-Mail hast du den Link angefordert?</p>
+      <input class="text-feld" type="email" id="linkEmailFeld" placeholder="E-Mail" autocomplete="email" />
+      <button class="btn btn-voll" type="button" id="linkEmailOk">Anmelden</button>
+    </section>
+
+    <!-- Angemeldet -->
+    <section class="panel stack" id="angemeldet" hidden>
+      <a class="btn-ghost btn-voll" href="verlauf.html">📜 Gespielte Partien</a>
+      <a class="btn-ghost btn-voll" href="trumpf-trainer.html?historie=1">🃏 Angeschaute Hände</a>
+      <a class="btn-ghost btn-voll" href="admin.html" id="adminLink" hidden>🛡 Admin</a>
+      <button class="btn btn-voll" type="button" id="abmelden">Abmelden</button>
+      <p class="muted klein">Nach dem Abmelden spielst du wieder ohne Konto. Was du gespielt hast, bleibt in deinem Konto.</p>
+      <p class="uid" id="uid"></p>
+    </section>
+  </div>
+
+  <script src="jass-engine.js"></script>
+  <script src="jass-verlauf.js"></script>
+  <script type="module">
+    import './jass-konto.js';
+    const K = window.JassKonto;
+    const $ = (id) => document.getElementById(id);
+
+    function meldung(text, art) {
+      const m = $('meldung');
+      m.hidden = !text;
+      m.className = 'meldung ' + (art || '');
+      m.textContent = text || '';
+    }
+
+    function zeichne() {
+      const z = K.zustand();
+      if (!z.uid) {
+        $('wer').textContent = z.fehler ? 'Keine Verbindung' : 'Verbinde …';
+        $('werDazu').textContent = z.fehler || '';
+        $('anmelden').hidden = !z.fehler;
+        $('angemeldet').hidden = true;
+        return;
+      }
+      $('bild').classList.toggle('an', !z.anonym);
+      $('wer').textContent = z.anonym ? 'Ohne Konto (anonym)' : (z.email || z.name || 'Angemeldet');
+      $('werDazu').textContent = z.anonym ? 'Alles geht auch so. Anmelden ist freiwillig.'
+        : 'Angemeldet' + ({ 'google.com': ' mit Google', password: ' mit E-Mail und Passwort', emailLink: ' mit E-Mail-Link' }[z.anbieter] || '') + (z.admin ? ' · Admin' : '');
+      $('anmelden').hidden = !z.anonym || !$('linkEmail').hidden;
+      $('angemeldet').hidden = z.anonym;
+      $('adminLink').hidden = !z.admin;
+      $('uid').textContent = z.anonym ? '' : 'Konto-ID: ' + z.uid;
+    }
+    window.addEventListener('jass-konto', zeichne);
+    zeichne();
+
+    // Knöpfe sperren, solange etwas läuft
+    async function tue(knopf, was, ok) {
+      const knoepfe = document.querySelectorAll('button');
+      knoepfe.forEach((b) => { b.disabled = true; });
+      meldung('');
+      try {
+        await was();
+        if (ok) meldung(ok, 'ok');
+      } catch (e) {
+        meldung(K.fehlerText(e), 'fehler');
+      } finally {
+        knoepfe.forEach((b) => { b.disabled = false; });
+        zeichne();
+      }
+    }
+    const email = () => $('email').value.trim();
+    const passwort = () => $('passwort').value;
+
+    $('google').addEventListener('click', (e) => tue(e.target, () => K.mitGoogle()));
+    $('emailAnmelden').addEventListener('click', (e) => tue(e.target, () => K.anmelden(email(), passwort())));
+    $('emailErstellen').addEventListener('click', (e) => tue(e.target, () => K.kontoErstellen(email(), passwort()), 'Dein Konto ist erstellt – du bist angemeldet.'));
+    $('vergessen').addEventListener('click', (e) => {
+      if (!email()) { meldung('Gib oben deine E-Mail ein, dann schicke ich dir einen Link zum neuen Passwort.', 'fehler'); return; }
+      tue(e.target, () => K.passwortVergessen(email()), 'Schau in dein Postfach: Dort ist ein Link, mit dem du ein neues Passwort setzt.');
+    });
+    $('linkSenden').addEventListener('click', (e) => {
+      if (!email()) { meldung('Gib oben deine E-Mail ein.', 'fehler'); return; }
+      tue(e.target, () => K.linkSenden(email()), 'Schau in dein Postfach und öffne den Link – am besten auf diesem Gerät.');
+    });
+    $('abmelden').addEventListener('click', (e) => tue(e.target, () => K.abmelden(), 'Abgemeldet.'));
+
+    // Zurück über den Link aus der E-Mail
+    async function linkPruefen(emailEingabe) {
+      try {
+        if (await K.linkAbschliessen(emailEingabe)) { $('linkEmail').hidden = true; meldung('Angemeldet.', 'ok'); }
+      } catch (e) {
+        if (e.code === 'jass/email-fehlt') { $('linkEmail').hidden = false; $('anmelden').hidden = true; return; }
+        meldung(K.fehlerText(e), 'fehler');
+      }
+      zeichne();
+    }
+    $('linkEmailOk').addEventListener('click', () => linkPruefen($('linkEmailFeld').value.trim()));
+    linkPruefen();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('service-worker.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>

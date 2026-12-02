@@ -61,6 +61,23 @@
       background: var(--flaeche); border: 1px solid var(--linie);
     }
     .rund + .rund { margin-left: 0; }
+    /* Konto-Knopf mit Menü: Anmelden, gespielte Partien, Einstellungen */
+    .konto-menue { margin-left: auto; position: relative; }
+    .konto-menue .rund { margin-left: 0; color: var(--muted); padding: 0; cursor: pointer; }
+    .konto-menue .rund svg { width: 22px; height: 22px; }
+    .konto-menue .rund.angemeldet { color: var(--text); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .menue {
+      position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 250px;
+      display: flex; flex-direction: column; padding: 6px; border-radius: 16px;
+      background: var(--flaeche-2); border: 1px solid var(--linie); box-shadow: 0 14px 34px rgba(0, 0, 0, .45);
+    }
+    .menue[hidden] { display: none; }
+    .menue-wer { font-size: 12px; color: var(--muted); padding: 6px 10px 8px; border-bottom: 1px solid var(--linie); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .menue a, .menue button {
+      display: block; text-align: left; padding: 10px; border-radius: 10px; color: var(--text); text-decoration: none;
+      font: inherit; font-size: 15px; font-weight: 600; background: none; border: 0; cursor: pointer;
+    }
+    .menue a:hover, .menue button:hover, .menue a:focus-visible, .menue button:focus-visible { background: rgba(255, 255, 255, .07); outline: none; }
     .weiter {
       display: flex; align-items: center; gap: 12px;
       padding: 14px 14px 14px 16px; border-radius: 20px;
@@ -156,8 +173,20 @@
     <header class="kopf">
       <svg class="logo" viewBox="0 0 1120 631.81" role="img" aria-label="alae.app"><path fill="#ECEDF2" d="M65.03 509.42L294.2 82.33A42.36 42.36 0 0 1 368.85 82.33L483.44 295.87A42.36 42.36 0 0 1 466.14 353.23A42.36 42.36 0 0 1 408.78 335.93L331.53 191.95L139.69 549.47A42.36 42.36 0 0 1 82.33 566.77A42.36 42.36 0 0 1 65.03 509.42Z"/><path fill="#FE7971" d="M521.98 509.42L751.15 82.33A42.36 42.36 0 0 1 825.8 82.33L1054.97 509.42A42.36 42.36 0 0 1 1037.67 566.77A42.36 42.36 0 0 1 980.31 549.47L788.47 191.95L596.63 549.47A42.36 42.36 0 0 1 539.28 566.77A42.36 42.36 0 0 1 521.98 509.42Z"/></svg>
       <span class="wort">Jass</span>
-      <a class="rund" href="verlauf.html" aria-label="Gespielte Partien">📜</a>
-      <a class="rund" href="einstellungen.html" aria-label="Einstellungen">⚙</a>
+      <div class="konto-menue">
+        <button class="rund" type="button" id="kontoKnopf" aria-label="Konto und Menü" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2" fill="currentColor"/><path d="M3.8 20.4c.9-4.1 4.2-6.4 8.2-6.4s7.3 2.3 8.2 6.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+        <div class="menue" id="kontoListe" role="menu" hidden>
+          <div class="menue-wer" id="kontoWer">Ohne Konto (anonym)</div>
+          <a role="menuitem" href="konto.html" id="kontoLink">👤 Anmelden / Konto erstellen</a>
+          <a role="menuitem" href="verlauf.html">📜 Gespielte Partien</a>
+          <a role="menuitem" href="trumpf-trainer.html?historie=1">🃏 Angeschaute Hände</a>
+          <a role="menuitem" href="einstellungen.html">⚙ Einstellungen</a>
+          <a role="menuitem" href="admin.html" id="adminLink" hidden>🛡 Admin</a>
+          <button role="menuitem" type="button" id="kontoAbmelden" hidden>Abmelden</button>
+        </div>
+      </div>
     </header>
 
     <div class="weiter" id="weiter" hidden>
@@ -269,6 +298,19 @@
   <script src="jass-bot.js"></script>
   <script src="jass-karten.js"></script>
   <script src="jass-einstellungen.js"></script>
+  <script src="jass-verlauf.js"></script>
+  <script type="module" src="jass-konto.js"></script>
+  <script>
+    // Konto-Menü auf- und zuklappen (der Inhalt kommt aus jass-konto.js)
+    (function () {
+      const k = document.getElementById('kontoKnopf');
+      const m = document.getElementById('kontoListe');
+      const zu = () => { m.hidden = true; k.setAttribute('aria-expanded', 'false'); };
+      k.addEventListener('click', (e) => { e.stopPropagation(); m.hidden = !m.hidden; k.setAttribute('aria-expanded', String(!m.hidden)); });
+      document.addEventListener('click', (e) => { if (!m.hidden && !m.contains(e.target)) zu(); });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') zu(); });
+    })();
+  </script>
   <script>
     // Quick Trumpf: neun zufällige Karten – was trumpfst du? Ohne Schieben:
     // Man muss ansagen und spielt als Erster aus (wie mit «Ausspielen»). Der
