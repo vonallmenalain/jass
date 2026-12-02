@@ -113,6 +113,72 @@
         "regeln": { ".validate": "newData.isString() && newData.val().length <= 160" },
         "$anderes": { ".validate": false }
       }
+    },
+
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+
+    "konten": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['zuletzt', 'anonym'])",
+        "zuletzt": { ".validate": "newData.isNumber()" },
+        "anonym": { ".validate": "newData.isBoolean()" },
+        "email": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "name": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "anbieter": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "$anderes": { ".validate": false }
+      }
+    },
+
+    "verlaufIndex": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['zeit', 'quelle'])",
+          "zeit": { ".validate": "newData.isNumber()" },
+          "ende": { ".validate": "newData.isNumber()" },
+          "quelle": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "art": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "titel": { ".validate": "newData.isString() && newData.val().length <= 200" },
+          "runden": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" },
+          "n": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000" },
+          "notizen": { ".validate": "newData.isString() && newData.val().length <= 100000" },
+          "groesse": { ".validate": "newData.isNumber()" },
+          "$anderes": { ".validate": false }
+        }
+      }
+    },
+
+    "verlaufDaten": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.isString() && newData.val().length <= 3000000"
+        }
+      }
+    },
+
+    "trainer": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.isString() && newData.val().length <= 20000"
+        }
+      }
     }
   }
 }

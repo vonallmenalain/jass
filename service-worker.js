@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jass-shell-v43';
+const CACHE_NAME = 'jass-shell-v44';
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,6 +14,9 @@ const APP_SHELL = [
   './zaehlen.html',
   './trumpf-helfer.html',
   './verlauf.html',
+  './konto.html',
+  './admin.html',
+  './jass-konto.js',
   './einstellungen.html',
   './jass-design.js',
   './jass-design.css',

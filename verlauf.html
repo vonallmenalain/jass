@@ -134,11 +134,18 @@
     // «Meinen Zug analysieren»: Ergebnisse je Partie, Runde, Stich und Sitz –
     // { laeuft: true } während der Rechnung, danach der Tipp.
     const analysen = new Map();
+    // Mit Konto: Partien im Konto, die nicht auf diesem Gerät liegen (von
+    // anderen Geräten) – { id: Kurzfassung }. fremd: eine Partie aus einem
+    // anderen Konto, die der Admin anschaut ({ uid }) – nur lesen.
+    let kontoIndex = null;
+    let fremd = null;
+    const konto = () => (window.JassKonto ? Promise.resolve(window.JassKonto)
+      : new Promise((ok) => window.addEventListener('jass-konto', () => ok(window.JassKonto), { once: true })));
 
     // Woher man kam: der Pfeil oben führt dorthin zurück. Vom Trumpf-Trainer
     // aus geht es zur Hand, die gerade ausgespielt wurde.
     const PARAMS = new URLSearchParams(location.search);
-    const ZURUECK = { spiel: 'jass-spiel.html', trainer: 'trumpf-trainer.html?zurueck=1', trainerstart: 'trumpf-trainer.html', helfer: 'trumpf-helfer.html', training: 'training.html' };
+    const ZURUECK = { admin: 'admin.html', konto: 'konto.html', spiel: 'jass-spiel.html', trainer: 'trumpf-trainer.html?zurueck=1', trainerstart: 'trumpf-trainer.html', helfer: 'trumpf-helfer.html', training: 'training.html' };
     const vomHelfer = (p) => !!(p && p.trainer && p.trainer.art === 'helfer');
     const vonQuick = (p) => !!(p && p.trainer && p.trainer.art === 'quick');
     if (ZURUECK[PARAMS.get('von')]) $('zurueckLink').href = ZURUECK[PARAMS.get('von')];
@@ -156,6 +163,7 @@
 
     function zeigeListe() {
       partie = null;
+      fremd = null;
       $('titel').textContent = 'Gespielte Partien';
       $('eyebrow').textContent = 'Gegen Computer & Trumpf-Trainer';
       $('ansicht').hidden = true;
@@ -187,8 +195,10 @@
             <span class="oben"><span>${esc(datum(p.start))}</span><span>${esc(stand)}</span></span>
             <span class="unten">${was}${n ? ' · 🚩 ' + n : ''}</span>
           </button>`;
-        }).join('') : `<div class="panel"><p class="muted">${filter === 'trainer' ? 'Noch keine Hand im Trumpf-Trainer oder Trumpf-Helfer ausgespielt.' : 'Noch keine Partie gespielt.'}</p></div>`}`;
+        }).join('') : `<div class="panel"><p class="muted">${filter === 'trainer' ? 'Noch keine Hand im Trumpf-Trainer oder Trumpf-Helfer ausgespielt.' : 'Noch keine Partie gespielt.'}</p></div>`}
+        ${kontoHtml()}`;
       $('liste').querySelectorAll('[data-id]').forEach(verbindeZeile);
+      $('liste').querySelectorAll('[data-konto-id]').forEach((b) => b.addEventListener('click', () => ausKontoOeffnen(b.dataset.kontoId)));
       zeigeAuswahl();
       // Alle offenen Markierungen in eine Datei – danach abgehakt, die
       // nächste Datei beginnt neu.
@@ -234,6 +244,67 @@
           oeffneAusListe(x, false);
         }).catch(() => alert('Diese Datei ist keine Jass-Partie.'));
       });
+    }
+
+    // Partien im Konto, die nicht auf diesem Gerät liegen.
+    function kontoHtml() {
+      if (!kontoIndex) return '';
+      const hier = new Set(V.alle().map((p) => p.id));
+      const liste = Object.entries(kontoIndex)
+        .filter(([id, e]) => e && !hier.has(id) && (filter === 'alle' || e.quelle === filter))
+        .sort((a, b) => (b[1].zeit || 0) - (a[1].zeit || 0));
+      if (!liste.length) return '';
+      const art = (e) => (e.quelle !== 'trainer' ? '' : `<span class="marke">${e.art === 'helfer' ? '🃏 Helfer' : e.art === 'quick' ? '⚡ Quick Trumpf' : '🎯 Trainer'}</span>`);
+      return `<h3 style="margin:8px 4px 0">☁︎ Im Konto, von anderen Geräten</h3>` + liste.map(([id, e]) => `<button class="btn-ghost partie-zeile" type="button" data-konto-id="${esc(id)}">
+          <span class="oben"><span>${esc(datum(e.zeit))}</span><span>${e.ende ? '' : 'läuft'}</span></span>
+          <span class="unten">${art(e)}${esc(e.titel || '')}${e.quelle !== 'trainer' && e.runden ? ' · ' + e.runden + (e.runden === 1 ? ' Runde' : ' Runden') : ''}${e.n ? ' · 🚩 ' + e.n : ''}</span>
+        </button>`).join('');
+    }
+
+    // Eine Partie aus dem eigenen Konto holen und auf diesem Gerät ablegen.
+    async function ausKontoOeffnen(id) {
+      try {
+        const K = await konto();
+        const z = K.zustand();
+        const p = await K.partieLaden(z.uid, id);
+        if (!p) { toast('Diese Partie ist nicht mehr im Konto'); return; }
+        V.speichere(p);
+        oeffneAusListe(V.lade(id) || p, !!V.lade(id));
+      } catch (e) { toast('Laden ging nicht – keine Verbindung?'); }
+    }
+
+    // Mit Konto: die Kurzfassungen holen, sobald die Anmeldung steht.
+    window.addEventListener('jass-konto', (e) => {
+      const z = e.detail || {};
+      if (!z.uid || z.anonym) { if (kontoIndex) { kontoIndex = null; if (!partie) zeigeListe(); } return; }
+      window.JassKonto.meineIndex().then((x) => {
+        kontoIndex = x || {};
+        if (!partie && !$('liste').hidden) zeigeListe();
+      }).catch(() => {});
+    });
+
+    // Admin: eine Partie aus einem anderen Konto anschauen (nur lesen).
+    // ?konto=<uid>&p=<id>[&runde=<nr>&stich=<0–8>]
+    async function fremdOeffnen(uid, id) {
+      $('liste').hidden = true;
+      $('ansicht').hidden = false;
+      $('ansicht').innerHTML = '<div class="panel"><p class="muted">Lade die Partie …</p></div>';
+      try {
+        const K = await konto();
+        await K.bereit;
+        const p = await K.partieLaden(uid, id);
+        if (!p) throw new Error('fehlt');
+        fremd = { uid };
+        oeffne(p, false);
+        const nr = PARAMS.has('runde') ? Number(PARAMS.get('runde')) : null;
+        const ri = nr != null ? p.runden.findIndex((r) => r.nr === nr) : -1;
+        if (ri >= 0) { rundeIndex = ri; zeichneAnsicht(); }
+        const st = PARAMS.get('stich');
+        const zeile = st != null ? document.querySelector(`.stich-zeile[data-stich="${Number(st)}"]`) : null;
+        if (zeile) { zeile.classList.add('offen'); zeile.scrollIntoView({ block: 'center' }); }
+      } catch (e) {
+        $('ansicht').innerHTML = '<div class="panel"><p class="muted">Diese Partie lässt sich nicht laden – nur der Admin darf fremde Partien sehen.</p></div>';
+      }
     }
 
     // ---------------------------------------------------------- Ansicht
@@ -348,7 +419,7 @@
           <div class="stich-karten">${zuege.map((z, j) => `<figure class="${j === gi ? 'sieger' : ''}">${mini(z.k, code)}<figcaption>${name(z.s)}</figcaption></figure>`).join('')}</div>
           ${markiert.map((n) => `<div class="notiz">🚩 ${esc(n.text)}${n.exportiert ? ' <span class="muted klein">· heruntergeladen</span>' : ''}</div>`).join('')}
           <div class="gruende">${gruende}
-            <div class="knopf-reihe">${knoepfe}${p.optimiertVon ? '' : `<button class="btn-ghost btn-klein" type="button" data-markieren="${i}">🚩 Markieren</button>`}</div></div>
+            <div class="knopf-reihe">${knoepfe}${p.optimiertVon || fremd ? '' : `<button class="btn-ghost btn-klein" type="button" data-markieren="${i}">🚩 Markieren</button>`}</div></div>
         </div>`;
       }).join('');
       const ab = r.abrechnung;
@@ -626,6 +697,7 @@
     // oben oder Zurück am Handy) führt zur Liste, nicht aus der Seite hinaus.
     function oeffneAusListe(p, ausSpeicher) {
       if (!p) return;
+      fremd = null;
       if (!ausSpeicher) dateiPartie = p;
       listeScroll = window.scrollY;
       history.pushState({ ansicht: ausSpeicher ? p.id : 'datei' }, '');
@@ -676,10 +748,12 @@
 
     const id = PARAMS.get('p');
     const gefunden = id ? V.lade(id) : null;
-    if (gefunden && PARAMS.get('ansicht') === 'optimiert' && gefunden.optimiert) oeffne(O.alsPartie(gefunden), false);
+    if (id && PARAMS.get('konto')) fremdOeffnen(PARAMS.get('konto'), id);
+    else if (gefunden && PARAMS.get('ansicht') === 'optimiert' && gefunden.optimiert) oeffne(O.alsPartie(gefunden), false);
     else if (gefunden) oeffne(gefunden, true);
     else zeigeListe();
   })();
   </script>
+  <script type="module" src="jass-konto.js"></script>
 </body>
 </html>

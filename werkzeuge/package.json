@@ -5,7 +5,8 @@
   "scripts": {
     "test:regeln": "firebase emulators:exec --config emulator.json --only database,auth --project demo-jass \"node --test test-regeln.mjs\"",
     "test:online": "firebase emulators:exec --config emulator.json --only database,auth --project demo-jass \"node test-online.mjs\"",
-    "test:lobby": "firebase emulators:exec --config emulator.json --only database,auth --project demo-jass \"node test-lobby.mjs\""
+    "test:lobby": "firebase emulators:exec --config emulator.json --only database,auth --project demo-jass \"node test-lobby.mjs\"",
+    "test:konto": "firebase emulators:exec --config emulator.json --only database,auth --project demo-jass \"node test-konto.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

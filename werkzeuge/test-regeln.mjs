@@ -194,3 +194,62 @@ test('Andere Pfade bleiben zu', async () => {
   await assertFails(set(ref(db('papa'), pfad('geheim')), { a: 1 }));
   await assertFails(set(ref(db('papa'), 'offen'), { a: 1 }));
 });
+
+// ------------------------------------------------ Konten und Verlauf
+
+const INDEX = { zeit: 1, ende: 2, quelle: 'spiel', art: '', titel: 'Spieler & Ben 157 : 0 Anna & Clara', runden: 1, n: 1, notizen: '[{"runde":0,"stich":2,"text":"komisch"}]', groesse: 1234 };
+
+test('Verlauf: jeder schreibt und liest nur seinen eigenen', async () => {
+  await assertSucceeds(set(ref(db('mia'), 'verlaufIndex/mia/p1'), INDEX));
+  await assertSucceeds(set(ref(db('mia'), 'verlaufDaten/mia/p1'), JSON.stringify({ id: 'p1' })));
+  await assertSucceeds(set(ref(db('mia'), 'trainer/mia/h1'), JSON.stringify({ id: 'h1' })));
+  await assertSucceeds(set(ref(db('mia'), 'konten/mia'), { zuletzt: 1, anonym: true }));
+  await assertSucceeds(get(ref(db('mia'), 'verlaufIndex/mia')));
+  await assertSucceeds(get(ref(db('mia'), 'verlaufDaten/mia/p1')));
+  await assertSucceeds(get(ref(db('mia'), 'trainer/mia')));
+  await assertSucceeds(get(ref(db('mia'), 'konten/mia')));
+  // fremde Daten: weder lesen noch schreiben
+  await assertFails(get(ref(db('tim'), 'verlaufIndex/mia')));
+  await assertFails(get(ref(db('tim'), 'verlaufDaten/mia/p1')));
+  await assertFails(get(ref(db('tim'), 'trainer/mia')));
+  await assertFails(get(ref(db('tim'), 'konten/mia')));
+  await assertFails(set(ref(db('tim'), 'verlaufIndex/mia/p2'), INDEX));
+  await assertFails(set(ref(db('tim'), 'verlaufDaten/mia/p2'), '{}'));
+  await assertFails(set(ref(db('tim'), 'trainer/mia/h2'), '{}'));
+  await assertFails(remove(ref(db('tim'), 'trainer/mia')));
+  // ohne Anmeldung nichts, und die ganze Liste nur für den Admin
+  await assertFails(set(ref(db(null), 'verlaufIndex/x/p1'), INDEX));
+  await assertFails(get(ref(db('mia'), 'verlaufIndex')));
+  await assertFails(get(ref(db('mia'), 'konten')));
+  // löschen: einzeln, und die Trainer-Liste als Ganzes
+  await assertSucceeds(update(ref(db('mia')), { 'verlaufIndex/mia/p1': null, 'verlaufDaten/mia/p1': null }));
+  await assertSucceeds(remove(ref(db('mia'), 'trainer/mia')));
+});
+
+test('Verlauf: nur in der erwarteten Form', async () => {
+  await assertFails(set(ref(db('mia'), 'verlaufIndex/mia/p1'), { zeit: 1 }), 'quelle fehlt');
+  await assertFails(set(ref(db('mia'), 'verlaufIndex/mia/p1'), { ...INDEX, fremd: 'x' }), 'fremdes Feld');
+  await assertFails(set(ref(db('mia'), 'verlaufIndex/mia/p@1'), INDEX), 'ungültige Id');
+  await assertFails(set(ref(db('mia'), 'verlaufIndex/mia/' + 'x'.repeat(41)), INDEX), 'zu lange Id');
+  await assertFails(set(ref(db('mia'), 'verlaufDaten/mia/p1'), { id: 'p1' }), 'kein Text');
+  await assertFails(set(ref(db('mia'), 'trainer/mia/h1'), 'x'.repeat(20001)), 'zu gross');
+  await assertFails(set(ref(db('mia'), 'konten/mia'), { zuletzt: 1 }), 'anonym fehlt');
+  await assertFails(set(ref(db('mia'), 'konten/mia'), { zuletzt: 1, anonym: false, admin: true }), 'fremdes Feld');
+});
+
+test('Admin: liest alles, darf sich aber nicht selbst ernennen', async () => {
+  await assertFails(set(ref(db('mia'), 'admins/mia'), true), 'selbst ernennen');
+  await assertSucceeds(get(ref(db('mia'), 'admins/mia')), 'eigenes Flag lesen (leer)');
+  await assertFails(get(ref(db('mia'), 'admins/chef')), 'fremdes Flag');
+  await env.withSecurityRulesDisabled(async (c) => {
+    await update(ref(c.database()), { 'admins/chef': true, 'verlaufIndex/mia/p1': INDEX, 'verlaufDaten/mia/p1': '{}', 'trainer/mia/h1': '{}', 'konten/mia': { zuletzt: 1, anonym: true } });
+  });
+  await assertSucceeds(get(ref(db('chef'), 'admins/chef')));
+  await assertSucceeds(get(ref(db('chef'), 'verlaufIndex')));
+  await assertSucceeds(get(ref(db('chef'), 'verlaufDaten/mia/p1')));
+  await assertSucceeds(get(ref(db('chef'), 'trainer')));
+  await assertSucceeds(get(ref(db('chef'), 'konten')));
+  // lesen ja, fremde Verläufe schreiben nein
+  await assertFails(set(ref(db('chef'), 'verlaufIndex/mia/p2'), INDEX));
+  await assertFails(remove(ref(db('chef'), 'verlaufDaten/mia/p1')));
+});
