@@ -79,7 +79,6 @@
   }
 
   const URTEIL = ['Da gab es Besseres.', 'Geht so.', 'Gut!', 'Sehr gut!', 'Perfekt!'];
-  const sterne = (n) => (n === 1 ? '1 Stern.' : n + ' Sterne.');
   const weniger = (n) => 'Deine Wahl bringt im Schnitt etwa ' + punkte(rund(n, SCHNITT_MAX)) + ' weniger.';
   const LISTE_KOPF = 'So viele Punkte macht euer Team im Schnitt, wenn ihr so ansagt:';
 
@@ -90,7 +89,7 @@
     const meine = liste.find((x) => x.code === wahl) || beste;
     const perfekt = meine === beste;
     const urteil = perfekt && sterneZahl === 3 ? URTEIL[4] : URTEIL[Math.max(0, Math.min(3, sterneZahl))];
-    const s = [urteil, sterne(sterneZahl)];
+    const s = [urteil];
     if (perfekt) s.push('Genau die beste Ansage.');
     else s.push(weniger((beste.punkte - meine.punkte)));
     s.push(LISTE_KOPF);
@@ -120,15 +119,6 @@
 
   const IM_VERLAUF = 'Die Runde wird im Verlauf gespeichert.';
   const AUSSPIELEN_HINWEIS = ['«Ausspielen» spielt genau diese Hand eine Runde lang gegen den Computer.', 'Danach geht es hierher zurück, mit euren Punkten neben dem Schnitt.', IM_VERLAUF];
-
-  function trainerFertig(sterneZahl, max, rekord, besteZahl, verschenkt, geschobenZahl) {
-    const s = [sterneZahl + ' von ' + max + ' Sternen.'];
-    if (rekord) s.push('Neuer Rekord!');
-    s.push(besteZahl === 1 ? 'Einmal die beste Ansage.' : besteZahl + ' Mal die beste Ansage.');
-    s.push('Im Schnitt etwa ' + punkte(rund(verschenkt, SCHNITT_MAX)) + ' verschenkt.');
-    if (geschobenZahl) s.push(geschobenZahl === 1 ? 'Einmal geschoben.' : geschobenZahl + ' Mal geschoben.');
-    return s;
-  }
 
   // -------------------------------------------------------- Trumpf-Helfer
 
@@ -169,7 +159,6 @@
     // Trainer
     add(trainerLage(true)); add(trainerLage(false)); add(trainerLage(true, null, true)); add(trainerLage(false, null, true));
     add(URTEIL);
-    for (let n = 0; n <= 3; n++) add(sterne(n));
     add(['Genau die beste Ansage.', LISTE_KOPF]);
     for (let n = 0; n <= SCHNITT_MAX; n++) add(weniger(n));
     for (const c of codes) {
@@ -187,13 +176,6 @@
     add(['Mehr als im Schnitt – stark gespielt, oder die anderen Karten lagen gut für euch.',
       'Weniger als im Schnitt – die Karten der anderen lagen gegen euch, oder es gab bessere Züge.', 'Ziemlich genau im Schnitt.']);
     add(AUSSPIELEN_HINWEIS);
-    for (const max of [15, 30, 60]) for (let n = 0; n <= max; n++) add(n + ' von ' + max + ' Sternen.');
-    add('Neuer Rekord!');
-    for (let n = 0; n <= 20; n++) {
-      add(n === 1 ? 'Einmal die beste Ansage.' : n + ' Mal die beste Ansage.');
-      if (n) add(n === 1 ? 'Einmal geschoben.' : n + ' Mal geschoben.');
-    }
-    for (let n = 0; n <= SCHNITT_MAX; n++) add('Im Schnitt etwa ' + punkte(n) + ' verschenkt.');
     // Helfer
     add(HELFER_RUNDE);
     add(fotoErkannt(true)); add(FOTO_FEHLER);
@@ -202,7 +184,7 @@
 
   const api = {
     modus, karte, zaehlenAufgabe, zaehlenLoesung, zaehlenErgebnis, werteTabelle,
-    trainerLage, trainerAuswertung, vergleich, trainerFertig, AUSSPIELEN_HINWEIS,
+    trainerLage, trainerAuswertung, vergleich, AUSSPIELEN_HINWEIS,
     helferVorschlag, HELFER_RUNDE, FOTO_LADEN, FOTO_FEHLER, fotoErkannt, alle,
   };
   if (node) module.exports = api;

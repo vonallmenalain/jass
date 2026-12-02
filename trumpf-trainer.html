@@ -25,13 +25,6 @@
   <title>Trumpf-Trainer</title>
   <link rel="stylesheet" href="jass-ui.css" />
   <style>
-    .fortschritt { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 800; }
-    .punkte-reihe { display: flex; gap: 3px; flex-wrap: wrap; }
-    .punkte-reihe i { width: 22px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); }
-    .punkte-reihe i.s1 { background: #fb923c; }
-    .punkte-reihe i.s2 { background: #facc15; }
-    .punkte-reihe i.s3 { background: #4ade80; }
-    .punkte-reihe i.jetzt { outline: 2px solid #fff; outline-offset: 1px; }
     .lage { font-size: 15px; line-height: 1.4; }
     .lage b { color: #ff9d96; }
 
@@ -41,14 +34,11 @@
       border: 1px solid rgba(255,255,255,0.12);
       box-shadow: inset 0 0 30px rgba(0,0,0,.3);
     }
-    .karten-raster {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 8px;
-      max-width: 520px; margin: 0 auto;
-    }
-    @media (min-width: 620px) { .karten-raster { grid-template-columns: repeat(9, minmax(0, 1fr)); max-width: 100%; } }
-    .karten-raster .karte { width: 100%; }
+    /* Die neun Karten als Fächer, wie Quick Trumpf auf der Startseite */
+    .karten-raster { display: flex; padding: 2px 0; }
+    .karten-raster .karte { flex: 0 0 calc(100% / 5.96); filter: drop-shadow(-2px 0 3px rgba(0, 0, 0, .35)); }
+    .karten-raster .karte + .karte { margin-left: calc(-100% / 5.96 * 0.38); }
+    .karten-raster .karte svg { display: block; width: 100%; height: auto; }
 
     .optionen { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
     .optionen button {
@@ -64,8 +54,6 @@
     .balken-voll { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width .15s linear; }
 
     .urteil { text-align: center; display: flex; flex-direction: column; gap: 4px; }
-    .urteil .sterne { font-size: 34px; letter-spacing: 4px; }
-    .urteil .sterne .aus { opacity: .22; }
     .urteil strong { font-size: 22px; letter-spacing: -0.02em; }
 
     .ergebnis-liste { display: flex; flex-direction: column; gap: 6px; }
@@ -95,10 +83,23 @@
     .regel-box ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.5; font-size: 14px; color: var(--muted); }
     .regel-box ul b { color: var(--text); }
 
-    .bilanz { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
-    .bilanz div { background: rgba(255,255,255,0.05); border-radius: 14px; padding: 10px 6px; }
-    .bilanz strong { display: block; font-size: 24px; }
-    .bilanz span { font-size: 12px; color: var(--muted); }
+    /* History: angeschaute Hände, nur auf diesem Gerät */
+    .historie-liste { display: flex; flex-direction: column; gap: 8px; }
+    .historie-zeile {
+      display: flex; flex-direction: column; gap: 6px; text-align: left; width: 100%;
+      padding: 8px 10px; border-radius: 14px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04); color: var(--text); font: inherit;
+    }
+    .historie-zeile:active { transform: scale(.99); }
+    .historie-kopf { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+    .historie-karten { display: flex; }
+    .historie-karten .karte { flex: 0 0 calc(100% / 6.6); }
+    .historie-karten .karte + .karte { margin-left: calc(-100% / 6.6 * 0.3); }
+    .historie-karten .karte svg { display: block; width: 100%; height: auto; }
+    .historie-wahl { font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+    .historie-wahl .farbzeichen { width: 18px; height: 18px; vertical-align: -3px; background: #fffdf8; border-radius: 5px; padding: 2px; }
+    .historie-wahl .gut { color: #4ade80; font-weight: 800; }
+    .historie-wahl .weniger { color: #ff9d96; font-weight: 800; }
   </style>
 </head>
 <body>
@@ -109,23 +110,9 @@
       <button class="icon-btn" type="button" id="einstellungenBtn" aria-label="Einstellungen">⚙</button>
     </div>
 
-    <!-- Start -->
-    <section class="panel stack" id="start">
-      <p class="muted klein" id="startRegeln" hidden></p>
-      <div class="reihe">
-        <span>Serie:</span>
-        <div class="segmente" id="serienLaenge"></div>
-      </div>
-      <button class="btn btn-voll" type="button" id="startBtn">Los geht's</button>
-      <p class="muted klein" id="rekord"></p>
-      <a class="btn-ghost btn-voll" href="verlauf.html?quelle=trainer&amp;von=trainerstart">📜 Ausgespielte Hände</a>
-    </section>
-
-    <!-- Runde -->
-    <section class="stack" id="runde" hidden>
+    <!-- Hand -->
+    <section class="stack" id="runde">
       <div class="panel stack" style="gap:10px">
-        <div class="fortschritt"><span id="handNr"></span><span id="sterneSumme"></span></div>
-        <div class="punkte-reihe" id="punkteReihe"></div>
         <p class="lage" id="lage" data-vorlesen></p>
       </div>
       <div class="tisch-hand"><div class="karten-raster" id="hand"></div></div>
@@ -137,10 +124,11 @@
         <div class="balken-leer"><div class="balken-voll" id="balken"></div></div>
       </div>
       <div class="panel stack" id="auswertung" hidden></div>
+      <button class="btn-ghost btn-voll" type="button" id="historieBtn">📜 Angeschaute Hände</button>
     </section>
 
-    <!-- Serie fertig -->
-    <section class="panel stack" id="fertig" hidden></section>
+    <!-- History: die angeschauten Hände (nur auf diesem Gerät) -->
+    <section class="panel stack" id="historie" hidden></section>
   </div>
 
   <div class="dialog-hinten" id="dialog"><div class="dialog" id="dialogInhalt" role="dialog" aria-modal="true"></div></div>
@@ -168,46 +156,26 @@
     const $ = (id) => document.getElementById(id);
 
     const KEY_TRAINER = 'jass-lernen-trainer-v1';
-    const KEY_SERIE = 'jass-trainer-serie';        // die Serie, während eine Hand ausgespielt wird
+    const KEY_SERIE = 'jass-trainer-serie';        // die aktuelle Hand, während sie ausgespielt wird
     const KEY_ERGEBNIS = 'jass-trainer-ergebnis';  // was beim Ausspielen herauskam (jass-spiel.html)
-    const STANDARD = { serie: 10, geschoben: 'gemischt', rekord: null };
+    const KEY_HISTORIE = 'jass-trainer-historie-v1';   // angeschaute Hände, nur auf diesem Gerät
+    const HISTORIE_MAX = 300;
+    const STANDARD = { geschoben: 'gemischt' };
     let einst = Object.assign({}, STANDARD, E.lese(KEY_TRAINER) || {});
     let regeln = E.ladeRegeln();
     let anzeige = E.ladeAnzeige();
     K.setzeFarben(anzeige.farben);
 
-    let serie = null;   // { haende: [{hand, geschoben, wahl, sterne, verlust, liste}], nr }
+    // Die Hand, die gerade zu sehen ist:
+    // { id, zeit, hand, geschoben, wahl, sterne, verlust, liste, ausgespielt }
+    // (sterne: 0–3, nur noch für das Urteil «Perfekt!», «Gut!» …)
+    let h = null;
     let laeuft = 0;
 
     function speichereEinst() { E.schreibe(KEY_TRAINER, einst); }
+    const neueId = () => Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 
-    function zeigeStart() {
-      $('start').hidden = false;
-      $('runde').hidden = true;
-      $('fertig').hidden = true;
-      $('startRegeln').textContent = 'Ansagen: ' + J.erlaubteModi(regeln).map((c) => J.MODI[c].name).join(', ') + (regeln.schieben ? ', Schieben' : '') + (regeln.multiplikatoren ? ' · mit Multiplikatoren' : '') + ' – änderbar unter ⚙.';
-      $('serienLaenge').innerHTML = [5, 10, 20].map((n) => `<button type="button" data-serie="${n}" class="${einst.serie === n ? 'aktiv' : ''}">${n} Hände</button>`).join('');
-      $('rekord').textContent = einst.rekord ? 'Bestes Ergebnis: ' + einst.rekord.sterne + ' von ' + einst.rekord.max + ' Sternen' : '';
-    }
-
-    $('serienLaenge').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-serie]');
-      if (!b) return;
-      einst.serie = Number(b.dataset.serie);
-      speichereEinst();
-      zeigeStart();
-    });
-
-    $('startBtn').addEventListener('click', neueSerie);
-
-    function neueSerie() {
-      serie = { haende: [], nr: 0, laenge: einst.serie };
-      $('start').hidden = true;
-      $('fertig').hidden = true;
-      $('runde').hidden = false;
-      neueHand();
-    }
-
+    // Sofort eine Hand – ohne Startbildschirm.
     function neueHand() {
       const rng = J.zufall(J.neuerSeed());
       const hand = J.verteile(rng)[0];
@@ -216,24 +184,91 @@
         if (einst.geschoben === 'immer') geschoben = true;
         else if (einst.geschoben === 'gemischt') geschoben = rng() < 0.3;
       }
-      serie.haende.push({ hand, geschoben, wahl: null, sterne: null });
+      h = { id: neueId(), zeit: Date.now(), hand, geschoben, wahl: null, sterne: null };
       zeigeHand();
     }
 
-    function aktuelle() { return serie.haende[serie.nr]; }
+    // ------------------------------------------------------- History
+    // Jede ausgewertete Hand landet in der Liste (neueste zuerst), mit den
+    // durchgerechneten Ansagen – so lässt sie sich später wieder anschauen.
 
-    function zeigeKopf() {
-      const n = serie.nr + 1;
-      $('handNr').textContent = 'Hand ' + n + ' von ' + serie.laenge;
-      const summe = serie.haende.reduce((s, h) => s + (h.sterne || 0), 0);
-      $('sterneSumme').textContent = '⭐ ' + summe;
-      $('punkteReihe').innerHTML = Array.from({ length: serie.laenge }, (_, i) => {
-        const h = serie.haende[i];
-        const kl = [];
-        if (h && h.sterne != null) kl.push('s' + Math.max(0, h.sterne) );
-        if (i === serie.nr) kl.push('jetzt');
-        return `<i class="${kl.join(' ')}"></i>`;
-      }).join('');
+    function historie() {
+      const l = E.lese(KEY_HISTORIE);
+      return Array.isArray(l) ? l : [];
+    }
+    function merkeInHistorie(x) {
+      if (!x || !x.liste) return;
+      const eintrag = {
+        id: x.id, zeit: x.zeit, hand: x.hand, geschoben: x.geschoben, wahl: x.wahl, sterne: x.sterne, verlust: x.verlust,
+        liste: x.liste.map((y) => ({ code: y.code, punkte: Math.round(y.punkte * 10) / 10, diff: Math.round(y.diff * 10) / 10 })),
+        ausgespielt: x.ausgespielt || null,
+      };
+      const l = historie();
+      const i = l.findIndex((y) => y.id === x.id);
+      if (i >= 0) l[i] = eintrag; else l.unshift(eintrag);
+      E.schreibe(KEY_HISTORIE, l.slice(0, HISTORIE_MAX));
+    }
+
+    let historieAnzahl = 30;
+    function zeigeHistorie() {
+      laeuft++;
+      const l = historie();
+      $('runde').hidden = true;
+      const el = $('historie');
+      el.hidden = false;
+      const zeile = (e) => {
+        const beste = e.liste[0];
+        const perfekt = e.wahl === beste.code;
+        const datum = new Date(e.zeit).toLocaleString('de-CH', { day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const code = e.wahl && e.wahl !== 'SCHIEBEN' ? e.wahl : null;
+        const T = code ? J.MODI[code].trumpf : -1;
+        const urteil = perfekt ? '<span class="gut">✓ beste Ansage</span>'
+          : e.verlust <= 2.5 ? '<span class="gut">fast gleich gut</span>'
+            : `<span class="weniger">−${Math.round(e.verlust)} Punkte</span>`;
+        return `<button type="button" class="historie-zeile" data-historie="${escapeHtml(e.id)}">
+          <span class="historie-kopf"><span>${escapeHtml(datum)}</span><span>${e.geschoben ? 'geschoben' : 'Vorhand'}${e.ausgespielt ? ' · ausgespielt: ' + Math.round(e.ausgespielt.punkte) + ' Punkte' : ''}</span></span>
+          <span class="historie-karten">${J.sortiereHand(e.hand, code).map((k) => `<span class="karte">${K.svg(k, { trumpf: J.farbeVon(k) === T, code })}</span>`).join('')}</span>
+          <span class="historie-wahl"><span>Deine Wahl: <b>${kurz(e.wahl)}</b></span>${perfekt ? '' : `<span>Beste: <b>${kurz(beste.code)}</b></span>`}${urteil}</span>
+        </button>`;
+      };
+      el.innerHTML = `<div class="reihe" style="justify-content:space-between;align-items:baseline">
+          <h2>Angeschaute Hände</h2><span class="muted klein">${l.length ? l.length + ' · ' : ''}nur auf diesem Gerät</span></div>
+        ${l.length ? `<div class="historie-liste">${l.slice(0, historieAnzahl).map(zeile).join('')}</div>` : '<p class="muted">Noch keine Hand angeschaut.</p>'}
+        ${l.length > historieAnzahl ? '<button class="btn-ghost btn-voll" type="button" id="historieMehr">Ältere zeigen</button>' : ''}
+        <div class="reihe">
+          ${h ? '<button class="btn-ghost" type="button" id="historieZurueck" style="flex:1">← Zurück zur Hand</button>' : ''}
+          <button class="btn" type="button" id="historieNeu" style="flex:1">Neue Hand</button>
+        </div>
+        <a class="btn-ghost btn-voll" href="verlauf.html?quelle=trainer&amp;von=trainerstart">📜 Ausgespielte Hände</a>
+        ${l.length ? '<button class="btn-ghost btn-voll" type="button" id="historieLeeren">Liste leeren</button>' : ''}`;
+      el.querySelectorAll('[data-historie]').forEach((b) => b.addEventListener('click', () => {
+        const e = historie().find((x) => x.id === b.dataset.historie);
+        if (e) zeigeVorbei(JSON.parse(JSON.stringify(e)));
+      }));
+      if ($('historieMehr')) $('historieMehr').addEventListener('click', () => { historieAnzahl += 30; zeigeHistorie(); });
+      if ($('historieZurueck')) $('historieZurueck').addEventListener('click', () => (h.liste ? zeigeVorbei(h) : zeigeHand()));
+      $('historieNeu').addEventListener('click', neueHand);
+      if ($('historieLeeren')) $('historieLeeren').addEventListener('click', () => {
+        if (!confirm('Alle angeschauten Hände aus der Liste löschen?')) return;
+        E.schreibe(KEY_HISTORIE, []);
+        zeigeHistorie();
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    $('historieBtn').addEventListener('click', () => { historieAnzahl = 30; zeigeHistorie(); });
+
+    // Eine schon ausgewertete Hand zeigen (aus der History oder nach dem Ausspielen).
+    function zeigeVorbei(x) {
+      laeuft++;
+      h = x;
+      $('historie').hidden = true;
+      $('runde').hidden = false;
+      $('lage').innerHTML = h.geschoben ? 'Dein Partner hatte <b>geschoben</b>.' : 'Du warst <b>Vorhand</b>.';
+      $('lage').dataset.sprechen = JSON.stringify(S.trainerLage(h.geschoben, h.hand, true));
+      zeichneKarten(h.wahl);
+      $('wahlPanel').hidden = true;
+      $('rechnen').hidden = true;
+      zeigeAuswertung(h);
     }
 
     function modusHtml(code) {
@@ -244,8 +279,8 @@
     }
 
     function zeigeHand() {
-      const h = aktuelle();
-      zeigeKopf();
+      $('historie').hidden = true;
+      $('runde').hidden = false;
       $('lage').innerHTML = h.geschoben
         ? 'Dein Partner hat <b>geschoben</b> – jetzt musst du ansagen. Was ist Trumpf?'
         : 'Du bist <b>Vorhand</b> und sagst an. Was ist Trumpf – oder schiebst du?';
@@ -262,7 +297,6 @@
     }
 
     function zeichneKarten(code) {
-      const h = aktuelle();
       const T = code && code !== 'SCHIEBEN' ? J.MODI[code].trumpf : -1;
       const sortiert = J.sortiereHand(h.hand, code && code !== 'SCHIEBEN' ? code : null);
       $('hand').innerHTML = sortiert.map((k) => `<div class="karte">${K.svg(k, { trumpf: J.farbeVon(k) === T, code: code !== 'SCHIEBEN' ? code : null })}</div>`).join('');
@@ -275,7 +309,6 @@
     });
 
     function waehle(code) {
-      const h = aktuelle();
       h.wahl = code;
       zeichneKarten(code);
       $('wahlPanel').hidden = true;
@@ -298,13 +331,13 @@
     }
 
     function auswerten(liste) {
-      const h = aktuelle();
       h.liste = liste;
       const beste = liste[0];
       const meine = liste.find((x) => x.code === h.wahl);
       // Verlust in eigenen Punkten (diff = eigene − fremde, also halbieren).
       h.verlust = Math.max(0, (beste.diff - meine.diff) / 2);
       h.sterne = h.verlust <= 2.5 ? 3 : h.verlust <= 8 ? 2 : h.verlust <= 16 ? 1 : 0;
+      merkeInHistorie(h);
       zeigeAuswertung(h);
     }
 
@@ -339,16 +372,16 @@
       const v = $('vergleich');
       if (!v) return;
       const verlaufLink = v.querySelector('[data-verlauf]');
-      if (verlaufLink) verlaufLink.addEventListener('click', () => E.schreibe(KEY_SERIE, serie));
+      if (verlaufLink) verlaufLink.addEventListener('click', () => E.schreibe(KEY_SERIE, h));
       const partie = h.ausgespielt && h.ausgespielt.partieId ? V.lade(h.ausgespielt.partieId) : null;
       O.verbinde(v, partie, (p) => V.speichere(p), () => {
         v.outerHTML = vergleichHtml(h);
         verbindeVergleich(h);
       }, (p) => {
-        E.schreibe(KEY_SERIE, serie);
+        E.schreibe(KEY_SERIE, h);
         location.href = 'verlauf.html?p=' + encodeURIComponent(p.id) + '&ansicht=optimiert&von=trainer';
       }, (p) => {
-        E.schreibe(KEY_SERIE, serie);
+        E.schreibe(KEY_SERIE, h);
         location.href = 'verlauf.html?p=' + encodeURIComponent(p.id) + '&von=trainer';
       });
     }
@@ -375,7 +408,7 @@
       a.hidden = false;
       a.innerHTML = `
         ${vergleichHtml(h)}
-        <div class="urteil" data-vorlesen data-sprechen="${escapeHtml(JSON.stringify(S.trainerAuswertung(h.hand, h.wahl, liste, h.sterne, !!regeln.multiplikatoren)))}"><div class="sterne">${'⭐'.repeat(h.sterne)}<span class="aus">${'⭐'.repeat(3 - h.sterne)}</span></div><strong>${urteil}</strong>
+        <div class="urteil" data-vorlesen data-sprechen="${escapeHtml(JSON.stringify(S.trainerAuswertung(h.hand, h.wahl, liste, h.sterne, !!regeln.multiplikatoren)))}"><strong>${urteil}</strong>
           <span class="muted klein">${meine === beste ? 'Genau die beste Ansage.' : 'Im Schnitt ' + Math.round(verlust) + ' Punkte weniger als ' + namen(beste.code) + '.'}</span></div>
         <div>
           <p class="muted klein" style="margin-bottom:6px">Ø Punkte${multi}</p>
@@ -386,53 +419,18 @@
         </div>
         ${erklaerung}
         <div class="reihe">
-          <button class="btn" type="button" id="weiterBtn" style="flex:1">${serie.nr + 1 >= serie.laenge ? 'Zum Ergebnis' : 'Nächste Hand'}</button>
+          <button class="btn" type="button" id="weiterBtn" style="flex:1">Nächste Hand</button>
           <button class="btn-ghost" type="button" id="ausspielenBtn">${h.ausgespielt ? 'Nochmals ausspielen' : 'Ausspielen'}</button>
         </div>`;
-      zeigeKopf();
-      // Vor dem Wechsel in den Verlauf die Serie merken – der Pfeil dort
-      // führt zu dieser Hand zurück.
+      // Vor dem Wechsel in den Verlauf die Hand merken – der Pfeil dort
+      // führt zu ihr zurück.
       verbindeVergleich(h);
-      $('weiterBtn').addEventListener('click', weiter);
+      $('weiterBtn').addEventListener('click', neueHand);
       $('ausspielenBtn').addEventListener('click', () => {
-        E.schreibe(KEY_SERIE, serie);
+        E.schreibe(KEY_SERIE, h);
         location.href = 'jass-spiel.html?hand=' + h.hand.join('.') + (h.geschoben ? '&geschoben=1' : '') + '&trainer=1';
       });
       a.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    function weiter() {
-      if (serie.nr + 1 >= serie.laenge) { zeigeFertig(); return; }
-      serie.nr++;
-      neueHand();
-    }
-
-    function zeigeFertig() {
-      $('runde').hidden = true;
-      const f = $('fertig');
-      f.hidden = false;
-      const sterne = serie.haende.reduce((s, h) => s + h.sterne, 0);
-      const max = serie.laenge * 3;
-      const perfekt = serie.haende.filter((h) => h.verlust <= 2.5).length;
-      const verlust = serie.haende.reduce((s, h) => s + h.verlust, 0) / serie.laenge;
-      let neuerRekord = false;
-      if (!einst.rekord || sterne / max > einst.rekord.sterne / einst.rekord.max) {
-        einst.rekord = { sterne, max };
-        neuerRekord = true;
-        speichereEinst();
-      }
-      const sprechen = S.trainerFertig(sterne, max, neuerRekord, perfekt, verlust, serie.haende.filter((h) => h.wahl === 'SCHIEBEN').length);
-      f.innerHTML = `<div class="urteil" data-vorlesen data-sprechen="${escapeHtml(JSON.stringify(sprechen))}"><div class="sterne">🏆</div><strong>${sterne} von ${max} Sternen</strong>${neuerRekord ? '<span style="color:#ff9d96;font-weight:800">Neuer Rekord!</span>' : ''}</div>
-        <div class="bilanz">
-          <div><strong>${perfekt}</strong><span>beste Ansage</span></div>
-          <div><strong>${Math.round(verlust)}</strong><span>Ø Punkte verschenkt</span></div>
-          <div><strong>${serie.haende.filter((h) => h.wahl === 'SCHIEBEN').length}</strong><span>geschoben</span></div>
-        </div>
-        <table class="tabelle auf-dunkel"><thead><tr><th>Hand</th><th>Deine Wahl</th><th>Beste</th><th>⭐</th></tr></thead>
-          <tbody>${serie.haende.map((h, i) => `<tr><td>${i + 1}${h.geschoben ? ' <span class="muted klein">(geschoben)</span>' : ''}</td><td>${kurz(h.wahl)}</td><td>${kurz(h.liste[0].code)}</td><td>${h.sterne}</td></tr>`).join('')}</tbody></table>
-        <button class="btn btn-voll" type="button" id="nochmalBtn">Neue Serie</button>`;
-      $('nochmalBtn').addEventListener('click', neueSerie);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function kurz(code) {
@@ -445,7 +443,7 @@
 
     $('einstellungenBtn').addEventListener('click', () => {
       laeuft++;
-      const offen = !$('runde').hidden;
+
       $('dialogInhalt').innerHTML = `<h2>Einstellungen</h2>
         <div class="stack" style="gap:8px"><span>Situation</span>
           <div class="segmente" id="setGeschoben">${[['nie', 'Immer Vorhand'], ['gemischt', 'Gemischt'], ['immer', 'Immer geschoben']].map(([w, t]) => `<button type="button" data-w="${w}" class="${einst.geschoben === w ? 'aktiv' : ''}">${t}</button>`).join('')}</div>
@@ -463,13 +461,13 @@
       });
       $('dialogOk').addEventListener('click', () => {
         $('dialog').classList.remove('offen');
-        if (offen && serie) {
-          // Mit den neuen Regeln dieselbe Hand nochmals zeigen.
-          const h = aktuelle();
-          h.wahl = null; h.sterne = null;
-          if (!regeln.schieben) h.geschoben = false;
-          zeigeHand();
-        } else zeigeStart();
+        if (!$('historie').hidden) { zeigeHistorie(); return; }
+        if (!h) { neueHand(); return; }
+        // Mit den neuen Regeln dieselbe Hand nochmals zeigen (als neuer Eintrag in der History).
+        if (h.liste) { h.id = neueId(); h.zeit = Date.now(); }
+        h.wahl = null; h.sterne = null; h.liste = null; h.ausgespielt = null;
+        if (!regeln.schieben) h.geschoben = false;
+        zeigeHand();
       });
     });
     $('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) $('dialogOk') && $('dialogOk').click(); });
@@ -478,7 +476,7 @@
       return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    // Zurück vom Ausspielen: die Serie wieder herstellen, das Ergebnis dazu.
+    // Zurück vom Ausspielen: die Hand wieder herstellen, das Ergebnis dazu.
     function zurueckVomAusspielen() {
       const q = new URLSearchParams(location.search);
       if (!q.has('ausgespielt') && !q.has('zurueck')) return false;
@@ -486,28 +484,21 @@
       const gemerkt = E.lese(KEY_SERIE);
       const ergebnis = E.lese(KEY_ERGEBNIS);
       try { localStorage.removeItem(KEY_ERGEBNIS); } catch (e) { /* egal */ }
-      if (!gemerkt || !gemerkt.haende || !gemerkt.haende[gemerkt.nr] || !gemerkt.haende[gemerkt.nr].liste) return false;
-      serie = gemerkt;
-      const h = aktuelle();
+      // früher lag hier eine ganze Serie { haende, nr }
+      const x = gemerkt && gemerkt.haende ? gemerkt.haende[gemerkt.nr] : gemerkt;
+      if (!x || !x.hand || !x.liste) return false;
+      if (!x.id) { x.id = neueId(); x.zeit = Date.now(); }
       const gleich = (a, b) => a && b && a.length === b.length && a.slice().sort().join() === b.slice().sort().join();
-      if (ergebnis && gleich(ergebnis.hand, h.hand)) {
-        h.ausgespielt = ergebnis;
-        E.schreibe(KEY_SERIE, serie);
+      if (ergebnis && gleich(ergebnis.hand, x.hand)) {
+        x.ausgespielt = ergebnis;
+        E.schreibe(KEY_SERIE, x);
       }
-      $('start').hidden = true;
-      $('fertig').hidden = true;
-      $('runde').hidden = false;
-      zeigeKopf();
-      $('lage').innerHTML = h.geschoben ? 'Dein Partner hatte <b>geschoben</b>.' : 'Du warst <b>Vorhand</b>.';
-      $('lage').dataset.sprechen = JSON.stringify(S.trainerLage(h.geschoben, h.hand, true));
-      zeichneKarten(h.wahl);
-      $('wahlPanel').hidden = true;
-      $('rechnen').hidden = true;
-      zeigeAuswertung(h);
+      merkeInHistorie(x);
+      zeigeVorbei(x);
       return true;
     }
 
-    if (!zurueckVomAusspielen()) zeigeStart();
+    if (!zurueckVomAusspielen()) neueHand();
   })();
   </script>
   <script>
