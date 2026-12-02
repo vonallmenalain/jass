@@ -100,6 +100,13 @@ await angemeldetAls(a, uidA);
 console.log('A: Konto erstellt, gleiche uid');
 await warteBis(async () => (await lies(`konten/${uidA}`) || {}).anonym === false, 'Profil angemeldet');
 assert.equal((await lies(`konten/${uidA}`)).email, 'mia@beispiel.ch');
+// der eigene Name in den Einstellungen – kommt ins Konto
+await a.goto(BASIS + 'einstellungen.html');
+await a.fill('#spielerName', 'Mia');
+await warteBis(async () => ((await lies(`profil/${uidA}`)) || {}).spielername === 'Mia', 'Name im Konto');
+console.log('A: Name «Mia» im Konto');
+await a.goto(BASIS + 'konto.html');
+await a.waitForFunction(() => window.JassKonto && window.JassKonto.zustand().uid);
 // eine angeschaute Hand im Trainer
 await a.evaluate(() => {
   const e = { id: 'hA1', zeit: Date.now(), hand: [12, 11, 20, 22, 10, 30, 35, 28, 19], geschoben: false, wahl: 'T1', sterne: 3, verlust: 0, liste: [{ code: 'T1', punkte: 90, diff: 23 }] };
@@ -165,6 +172,11 @@ await b.click('#emailAnmelden');
 await angemeldetAls(b, uidA);
 await warteBis(async () => !!(await lies(`verlaufIndex/${uidA}/pB1`)), 'Partie von B im Konto');
 console.log('B angemeldet, seine Partie ist im Konto');
+// B hatte keinen Namen («Spieler») – übernimmt den aus dem Konto
+await b.waitForFunction(() => { const l = JSON.parse(localStorage.getItem('jass-lernen-spieler-v1') || '[]'); return !!l[0] && l[0].name === 'Mia'; }, null, { timeout: 30000 });
+await b.goto(BASIS + 'einstellungen.html');
+await b.waitForFunction(() => document.getElementById('spielerName').value === 'Mia', null, { timeout: 30000 });
+console.log('B übernimmt den Namen «Mia» aus dem Konto');
 await b.goto(BASIS + 'verlauf.html');
 await b.waitForSelector('[data-konto-id="pA1"]', { timeout: 30000 });
 await b.screenshot({ path: path.join(BILDER, '4-verlauf-im-konto.png'), fullPage: true });

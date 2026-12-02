@@ -61,6 +61,29 @@
     try { localStorage.setItem(key, JSON.stringify(wert)); } catch (e) { /* privat oder voll */ }
   }
 
+  // Der eigene Name (Sitz 0 gegen den Computer, Vorschlag online). Mit Konto
+  // auf allen Geräten derselbe (jass-konto.js, profil/<uid>): Wer ihn ändert,
+  // merkt sich wann – beim Abgleich gilt der neuere.
+  const KEY_SPIELER = 'jass-lernen-spieler-v1';
+  const KEY_NAME_ZEIT = 'jass-spielername-zeit-v1';
+  function spielerName() {
+    const l = lese(KEY_SPIELER);
+    const n = Array.isArray(l) && l[0] && typeof l[0].name === 'string' ? l[0].name.trim() : '';
+    return /^(du|spieler)?$/i.test(n) ? '' : n.slice(0, 16);
+  }
+  const spielerNameZeit = () => Number(lese(KEY_NAME_ZEIT)) || 0;
+  // o.zeit: wann geändert (vom Konto), o.vonKonto: kam vom Abgleich
+  function setzeSpielerName(name, o) {
+    const opt = o || {};
+    const l = lese(KEY_SPIELER);
+    const liste = Array.isArray(l) ? l : [];
+    const n = String(name || '').trim().slice(0, 16);
+    liste[0] = Object.assign({}, liste[0] || {}, { name: n || 'Spieler', typ: 'mensch' });
+    schreibe(KEY_SPIELER, liste);
+    schreibe(KEY_NAME_ZEIT, opt.zeit || Date.now());
+    try { root.dispatchEvent(new CustomEvent('jass-spielername', { detail: { name: n, vonKonto: !!opt.vonKonto } })); } catch (e) { /* ohne Fenster */ }
+  }
+
   function ladeRegeln() { return J.regelnMitStandard(lese(KEY_REGELN) || {}); }
   function speichereRegeln(r) { schreibe(KEY_REGELN, r); }
   function ladeAnzeige() {
@@ -283,5 +306,6 @@
   root.JassEinstellungen = {
     ladeRegeln, speichereRegeln, ladeAnzeige, speichereAnzeige, vorlage, VORLAGEN, STANDARD_ANZEIGE,
     regelFormular, anzeigeFormular, zusammenfassung, lese, schreibe, wende,
+    spielerName, spielerNameZeit, setzeSpielerName,
   };
 })(typeof self !== 'undefined' ? self : this);

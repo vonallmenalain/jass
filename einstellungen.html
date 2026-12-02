@@ -131,15 +131,12 @@
       E.anzeigeFormular(neu, anzeige, (a) => E.speichereAnzeige(a));
     }
     // Der eigene Name (gegen den Computer und in den Gedanken) – derselbe
-    // Speicher wie beim Einrichten eines Spiels; leer heisst «Spieler».
-    const KEY_SPIELER = 'jass-lernen-spieler-v1';
-    const spielerListe = () => { const l = E.lese(KEY_SPIELER); return Array.isArray(l) ? l : []; };
-    const jetzt = (spielerListe()[0] || {}).name;
-    $('spielerName').value = jetzt && !/^(du|spieler)$/i.test(jetzt.trim()) ? jetzt : '';
-    $('spielerName').addEventListener('input', (e) => {
-      const l = spielerListe();
-      l[0] = Object.assign({}, l[0] || {}, { name: e.target.value.trim().slice(0, 16) || 'Spieler', typ: 'mensch' });
-      E.schreibe(KEY_SPIELER, l);
+    // Speicher wie beim Einrichten eines Spiels; leer heisst «Spieler». Mit
+    // Konto auf allen Geräten derselbe (jass-konto.js).
+    $('spielerName').value = E.spielerName();
+    $('spielerName').addEventListener('input', (e) => E.setzeSpielerName(e.target.value));
+    window.addEventListener('jass-spielername', (e) => {
+      if (e.detail && e.detail.vonKonto && document.activeElement !== $('spielerName')) $('spielerName').value = e.detail.name;
     });
     $('quickTrumpf').checked = anzeige.quickTrumpf !== false;
     $('quickTrumpf').addEventListener('change', (e) => { anzeige.quickTrumpf = e.target.checked; E.speichereAnzeige(anzeige); });
@@ -147,5 +144,6 @@
     zeichneAnzeige();
   })();
   </script>
+  <script type="module" src="jass-konto.js"></script>
 </body>
 </html>

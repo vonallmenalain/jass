@@ -271,6 +271,18 @@ test('Fotos aus dem Trumpf-Helfer: jeder schreibt nur seine, lesen nur der Admin
   await assertSucceeds(update(ref(db('chef')), { 'fotos/mia/f1': null, 'fotoLabels/mia/f1': null }), 'Admin löscht');
 });
 
+test('Profil: der eigene Spielername, nur selbst lesen und schreiben', async () => {
+  await assertSucceeds(set(ref(db('mia'), 'profil/mia'), { spielername: 'Mia', zeit: 5 }));
+  await assertSucceeds(get(ref(db('mia'), 'profil/mia')));
+  await assertFails(get(ref(db('tim'), 'profil/mia')), 'fremd lesen');
+  await assertFails(set(ref(db('tim'), 'profil/mia'), { spielername: 'Tim', zeit: 6 }), 'fremd schreiben');
+  await assertFails(set(ref(db('mia'), 'profil/mia'), { spielername: '', zeit: 6 }), 'leer');
+  await assertFails(set(ref(db('mia'), 'profil/mia'), { spielername: 'x'.repeat(21), zeit: 6 }), 'zu lang');
+  await assertFails(set(ref(db('mia'), 'profil/mia'), { spielername: 'Mia' }), 'Zeit fehlt');
+  await assertFails(set(ref(db('mia'), 'profil/mia'), { spielername: 'Mia', zeit: 6, admin: true }), 'fremdes Feld');
+  await assertFails(get(ref(db('mia'), 'profil')), 'alle nur der Admin');
+});
+
 test('Admin: liest alles, darf sich aber nicht selbst ernennen', async () => {
   await assertFails(set(ref(db('mia'), 'admins/mia'), true), 'selbst ernennen');
   await assertSucceeds(get(ref(db('mia'), 'admins/mia')), 'eigenes Flag lesen (leer)');
