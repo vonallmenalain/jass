@@ -44,7 +44,10 @@
     .status.korrekt { background: rgba(52, 211, 153, .18); color: #34d399; }
     .status.angepasst { background: rgba(251, 191, 36, .18); color: #fbbf24; }
     .foto-details { display: flex; flex-direction: column; gap: 8px; cursor: default; }
-    .foto-details canvas { width: 100%; height: auto; border-radius: 10px; background: #000; }
+    .foto-details canvas { width: 100%; height: auto; border-radius: 10px; background: #000; display: block; cursor: pointer; }
+    .foto-rahmen { position: relative; }
+    .foto-auge { position: absolute; top: 8px; right: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; font: 700 13px/1 system-ui, sans-serif;
+      color: #fff; background: rgba(15, 23, 42, .75); border: 1px solid rgba(255, 255, 255, .35); cursor: pointer; }
     .foto-karten { display: flex; flex-wrap: wrap; gap: 3px; }
     .foto-karten span { width: 34px; position: relative; }
     .foto-karten .karte-svg { width: 100%; display: block; }
@@ -246,7 +249,8 @@
       const bestaetigt = (f.bestaetigt || []).length;
       teile.push(soll.length + ' Karten');
       if (unsicher) teile.push(unsicher + ' unsicher erkannt');
-      if (f.status === 'korrekt') teile.push(bestaetigt ? bestaetigt + ' von ' + soll.length + ' bestätigt' : 'nicht nachgeprüft');
+      if (f.geprueft) teile.push('alle geprüft');
+      else if (f.status === 'korrekt') teile.push(bestaetigt ? bestaetigt + ' von ' + soll.length + ' bestätigt' : 'nicht nachgeprüft');
       if ((f.ersetzt || []).length) teile.push('ersetzt: ' + f.ersetzt.map(([a, b]) => name(a) + ' → ' + name(b)).join(', '));
       if ((f.entfernt || []).length) teile.push('entfernt: ' + f.entfernt.map(name).join(', '));
       if ((f.neu || []).length) teile.push('dazu: ' + f.neu.map(name).join(', '));
@@ -284,23 +288,39 @@
         const c = document.createElement('canvas');
         c.width = bild.naturalWidth; c.height = bild.naturalHeight;
         const ctx = c.getContext('2d');
-        ctx.drawImage(bild, 0, 0);
-        const r = Math.max(14, c.width / 28);
-        ctx.font = `800 ${Math.round(r * 0.9)}px system-ui, sans-serif`;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const ersetzt = new Map((f.ersetzt || []).map(([a, b]) => [a, b]));
         const weg = new Set(f.entfernt || []);
-        for (const [k, wert, x, y] of f.erkannt || []) {
-          const text = weg.has(k) ? '✕ ' + name(k) : ersetzt.has(k) ? name(k) + ' → ' + name(ersetzt.get(k)) : name(k);
-          const breit = Math.max(r * 2.2, ctx.measureText(text).width + r);
-          ctx.fillStyle = weg.has(k) || ersetzt.has(k) ? 'rgba(251, 191, 36, .95)' : 'rgba(22, 163, 74, .92)';
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(x * c.width - breit / 2, y * c.height - r * 0.75, breit, r * 1.5, r * 0.5); else ctx.rect(x * c.width - breit / 2, y * c.height - r * 0.75, breit, r * 1.5);
-          ctx.fill();
-          ctx.fillStyle = weg.has(k) || ersetzt.has(k) ? '#111827' : '#fff';
-          ctx.fillText(text, x * c.width, y * c.height + 1);
-        }
-        hinweis.replaceWith(c);
+        let marken = true;
+        const male = () => {
+          ctx.drawImage(bild, 0, 0);
+          if (!marken) return;
+          const r = Math.max(14, c.width / 28);
+          ctx.font = `800 ${Math.round(r * 0.9)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          for (const [k, wert, x, y] of f.erkannt || []) {
+            const text = weg.has(k) ? '✕ ' + name(k) : ersetzt.has(k) ? name(k) + ' → ' + name(ersetzt.get(k)) : name(k);
+            const breit = Math.max(r * 2.2, ctx.measureText(text).width + r);
+            ctx.fillStyle = weg.has(k) || ersetzt.has(k) ? 'rgba(251, 191, 36, .95)' : 'rgba(22, 163, 74, .92)';
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(x * c.width - breit / 2, y * c.height - r * 0.75, breit, r * 1.5, r * 0.5); else ctx.rect(x * c.width - breit / 2, y * c.height - r * 0.75, breit, r * 1.5);
+            ctx.fill();
+            ctx.fillStyle = weg.has(k) || ersetzt.has(k) ? '#111827' : '#fff';
+            ctx.fillText(text, x * c.width, y * c.height + 1);
+          }
+        };
+        male();
+        // Auge (oder Tipp aufs Foto): die Zuordnung aus- und einblenden
+        const rahmen = document.createElement('div');
+        rahmen.className = 'foto-rahmen';
+        const auge = document.createElement('button');
+        auge.type = 'button';
+        auge.className = 'foto-auge';
+        const schalte = () => { marken = !marken; auge.textContent = marken ? '👁 Zuordnung aus' : '👁 Zuordnung ein'; male(); };
+        auge.textContent = '👁 Zuordnung aus';
+        auge.addEventListener('click', schalte);
+        c.addEventListener('click', schalte);
+        rahmen.append(c, auge);
+        hinweis.replaceWith(rahmen);
       }
       d.querySelector('[data-bild-laden]').addEventListener('click', () => {
         if (!foto || !foto.bild) return;

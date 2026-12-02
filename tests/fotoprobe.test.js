@@ -44,6 +44,26 @@ test('ersetzen, entfernen, dazunehmen: angepasst', () => {
   assert.deepEqual(P.label(p).ersetzt, []);
 });
 
+test('«Alle Karten stimmen»: der Rest bestätigt, Korrekturen bleiben', () => {
+  const p = P.neu('f3', erkannt, null);
+  assert.equal(P.label(p).geprueft, false);
+  P.ersetze(p, 21, 22);
+  P.bestaetige(p, 0);
+  assert.equal(P.alleBestaetigen(p), 7, 'die übrigen sieben');
+  const l = P.label(p);
+  assert.equal(l.geprueft, true);
+  assert.deepEqual(l.bestaetigt, [0, 1, 2, 9, 10, 11, 19, 20]);
+  assert.deepEqual(l.ersetzt, [[21, 22]]);
+  assert.equal(l.status, 'angepasst');
+  assert.equal(P.alleBestaetigen(p), 0, 'nichts mehr offen');
+  // ohne Korrektur: korrekt und geprüft
+  const q = P.neu('f4', erkannt, null);
+  P.alleBestaetigen(q);
+  assert.equal(P.label(q).status, 'korrekt');
+  assert.equal(P.label(q).geprueft, true);
+  assert.equal(P.label(q).bestaetigt.length, 9);
+});
+
 test('Kartenname wie beim Training (train.py)', () => {
   assert.equal(P.kurz(0), 'S6');
   assert.equal(P.kurz(13), 'H10');

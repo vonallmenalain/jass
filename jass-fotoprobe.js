@@ -10,6 +10,7 @@
  *
  *   JassFotoProbe.neu(id, erkannt, alle)   erkannt: [{ karte, wert, x, y }]
  *   JassFotoProbe.bestaetige(probe, karte)
+ *   JassFotoProbe.alleBestaetigen(probe)   «Alle Karten stimmen» → wie viele neu bestätigt
  *   JassFotoProbe.ersetze(probe, alt, neu)
  *   JassFotoProbe.entferne(probe, karte)
  *   JassFotoProbe.fuegeHinzu(probe, karte)
@@ -50,6 +51,15 @@
     return true;
   }
 
+  // «Alle Karten stimmen»: was noch nicht angefasst ist, gilt als bestätigt;
+  // ersetzte und dazugenommene Karten bleiben, wie sie sind.
+  function alleBestaetigen(probe) {
+    let n = 0;
+    for (const k of probe.karten) if (k.status === 'erkannt') { k.status = 'bestaetigt'; n++; }
+    probe.geaendert = Date.now();
+    return n;
+  }
+
   function ersetze(probe, alt, neueKarte) {
     const k = finde(probe, alt);
     if (!k || alt === neueKarte || finde(probe, neueKarte)) return false;
@@ -84,9 +94,11 @@
   //   soll     die Karten, die am Ende in der Hand lagen
   //   ersetzt  [[von, zu], …] · entfernt [von, …] · neu [karte, …]
   //   bestaetigt [karte, …]  ausdrücklich bestätigt
+  //   geprueft   jede Karte der Hand bestätigt, ersetzt oder von Hand gewählt
   function label(probe) {
     return {
       v: 1, zeit: probe.zeit, geaendert: probe.geaendert, status: status(probe),
+      geprueft: probe.karten.length > 0 && probe.karten.every((k) => k.status !== 'erkannt'),
       erkannt: probe.erkannt.map((k) => [k.karte, k.wert, k.x, k.y]),
       soll: probe.karten.map((k) => k.karte),
       bestaetigt: probe.karten.filter((k) => k.status === 'bestaetigt').map((k) => k.karte),
@@ -102,7 +114,7 @@
   const WERTE = ['6', '7', '8', '9', '10', 'B', 'D', 'K', 'A'];
   const kurz = (karte) => FARBEN[Math.floor(karte / 9)] + WERTE[karte % 9];
 
-  const api = { neu, bestaetige, ersetze, entferne, fuegeHinzu, status, label, kurz };
+  const api = { neu, bestaetige, alleBestaetigen, ersetze, entferne, fuegeHinzu, status, label, kurz };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.JassFotoProbe = api;
 })(typeof self !== 'undefined' ? self : this);

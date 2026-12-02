@@ -45,6 +45,17 @@
     .meine-hand button.bestaetigt::after { content: '✓'; position: absolute; top: -7px; right: -5px; width: 18px; height: 18px; border-radius: 50%;
       background: #34d399; color: #052e1c; font: 800 12px/18px system-ui, sans-serif; text-align: center; }
     .pruef-karte { width: 120px; align-self: center; }
+    #alleStimmen { align-self: flex-start; }
+    #alleStimmen:disabled { opacity: 1; color: #34d399; border-color: rgba(52, 211, 153, .45); }
+    /* Foto: oben rechts das Auge – die Zuordnung ein- und ausblenden */
+    .foto-rahmen { position: relative; }
+    .foto-auge {
+      position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+      display: grid; place-items: center; cursor: pointer; color: #fff;
+      background: rgba(15, 23, 42, .72); border: 1px solid rgba(255, 255, 255, .35);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    }
+    .foto-auge svg { width: 24px; height: 24px; }
     .pruef-karte .karte-svg { width: 100%; display: block; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); }
     #dialogInhalt .auswahl { gap: 6px; }
     .foto-status { display: flex; align-items: center; gap: 10px; }
@@ -108,6 +119,7 @@
         </div>
       </div>
       <div class="meine-hand" id="hand"></div>
+      <button class="btn-ghost btn-klein" type="button" id="alleStimmen" hidden>✓ Alle Karten stimmen</button>
       <div class="segmente" id="lage">
         <button type="button" data-lage="vorhand" class="aktiv">Ich sage an (darf schieben)</button>
         <button type="button" data-lage="geschoben">Partner hat geschoben</button>
@@ -115,7 +127,10 @@
     </div>
 
     <div class="panel stack" id="fotoPanel" hidden>
-      <canvas class="foto" id="foto" role="img" aria-label="Foto deiner Karten"></canvas>
+      <div class="foto-rahmen">
+        <canvas class="foto" id="foto" role="img" aria-label="Foto deiner Karten"></canvas>
+        <button class="foto-auge" type="button" id="fotoAuge" aria-pressed="true" aria-label="Zuordnung ausblenden" title="Zuordnung ausblenden"></button>
+      </div>
       <div id="fotoText"></div>
     </div>
 
@@ -209,6 +224,11 @@
       const klasse = (k) => (unsicher.has(k) ? 'unsicher' : pruefen && bestaetigt(k) ? 'bestaetigt' : '');
       $('hand').innerHTML = sortiert.map((k) => `<button type="button" data-weg="${k}" class="${klasse(k)}" aria-label="${J.kartenName(k)}${unsicher.has(k) ? ' (unsicher erkannt)' : ''} ${pruefen ? 'prüfen' : 'entfernen'}">${K.svg(k)}</button>`).join('') + '<div class="leer"></div>'.repeat(9 - hand.length);
       $('zaehler').textContent = 'Deine Karten: ' + hand.length + ' von 9';
+      // Nach dem Foto: alle auf einmal bestätigen (nur bei voller Hand)
+      const offen = pruefen && probe.karten.some((x) => x.status === 'erkannt');
+      $('alleStimmen').hidden = !(pruefen && hand.length === 9);
+      $('alleStimmen').disabled = !offen;
+      $('alleStimmen').textContent = offen ? '✓ Alle Karten stimmen' : '✓ Alle Karten bestätigt';
       $('lage').querySelectorAll('button').forEach((b) => b.classList.toggle('aktiv', b.dataset.lage === lage));
       $('lage').hidden = !regeln.schieben;
     }
@@ -391,6 +411,7 @@
     let probe = null;       // die Probe zum aktuellen Foto
     let fotoBild = null;    // das Foto dazu (Image)
     const fotoModus = () => !!probe && korrektur;
+    let markenSichtbar = true;   // das Auge: Zuordnung im Foto ein/aus
     const bestaetigt = (k) => { const e = probe && probe.karten.find((x) => x.karte === k); return !!e && (e.status === 'bestaetigt' || e.status === 'ersetzt'); };
 
     function fotoText(saetze, laden) {
@@ -412,7 +433,7 @@
       ctx.font = `800 ${Math.round(r * 0.9)}px system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const FARBE = { sicher: ['rgba(15, 23, 42, .85)', '#fff'], unsicher: ['rgba(251, 191, 36, .95)', '#111827'], ok: ['rgba(22, 163, 74, .92)', '#fff'] };
-      for (const m of marken || []) {
+      for (const m of markenSichtbar ? marken || [] : []) {
         const x = m.x * c.width, y = m.y * c.height;
         const name = (m.art === 'ok' ? '✓ ' : '') + J.kurzName(m.karte);
         const breit = Math.max(r * 2.2, ctx.measureText(name).width + r);
@@ -513,6 +534,37 @@
       clearTimeout(probeUhr);
       probeUhr = setTimeout(() => { probeUhr = null; sendeProbe(p); }, 2500);
     }
+    // «Alle Karten stimmen»: alles, was noch nicht geprüft ist, bestätigen –
+    // ersetzte Karten bleiben als ersetzt festgehalten.
+    $('alleStimmen').addEventListener('click', () => {
+      if (!fotoModus()) return;
+      P.alleBestaetigen(probe);
+      unsicher = new Set();
+      probeGeaendert();
+      zeichneHand();
+    });
+
+    // Das Auge (oder ein Tipp aufs Foto): die Zuordnung ausblenden, um die
+    // Karten darunter zu sehen – und wieder einblenden.
+    const AUGE_AUF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const AUGE_ZU = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7c2 0 3.8.7 5.2 1.6M22 12s-3.6 7-10 7c-2 0-3.8-.7-5.2-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';
+    function zeigeAuge() {
+      const b = $('fotoAuge');
+      b.innerHTML = markenSichtbar ? AUGE_AUF : AUGE_ZU;
+      const text = markenSichtbar ? 'Zuordnung ausblenden' : 'Zuordnung einblenden';
+      b.setAttribute('aria-label', text);
+      b.title = text;
+      b.setAttribute('aria-pressed', String(markenSichtbar));
+    }
+    function schalteMarken() {
+      markenSichtbar = !markenSichtbar;
+      zeigeAuge();
+      if (fotoBild) zeichneFoto(fotoBild, fotoMarken());
+    }
+    $('fotoAuge').addEventListener('click', schalteMarken);
+    $('foto').addEventListener('click', () => { if (fotoBild) schalteMarken(); });
+    zeigeAuge();
+
     // Die Probe abschliessen (neues Foto, Zufall, Leeren): was noch offen ist, gleich senden.
     function endeProbe() {
       if (probeUhr) { clearTimeout(probeUhr); probeUhr = null; sendeProbe(probe); }
@@ -533,6 +585,8 @@
       e.target.value = '';
       if (!f) return;
       endeProbe();
+      markenSichtbar = true;
+      zeigeAuge();
       const nr = ++fotoNr;
       const bild = new Image();
       bild.src = URL.createObjectURL(f);
