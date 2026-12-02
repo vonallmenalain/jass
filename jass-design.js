@@ -7,6 +7,12 @@
  * braucht es keine Überschreibung. Ausserdem auf jeder Seite: kein Text
  * markieren, kein Kontextmenü (ausser in Eingabefeldern).
  *
+ * Und der Kopf: Auf jeder Seite ausser der Startseite steht ganz oben das
+ * Logo mit «Jass» (führt zur Startseite), darunter der Kopf der Seite. Der
+ * Knopf «←» (.topbar a.icon-btn mit aria-label «Zurück») geht einen Schritt
+ * zurück, wenn man aus der App kommt – sonst wie bisher zu seinem Ziel.
+ * Seiten mit eigenen Schritten (verlauf.html) fangen den Klick selbst ab.
+ *
  *   JassDesign.DESIGNS            [[id, Name, Teppich], …]
  *   JassDesign.setze(id)          sofort umschalten (Einstellungen)
  *   JassDesign.ladeSchrift(id)    Schriften eines Designs laden (Vorschau)
@@ -62,5 +68,56 @@
       if (e.target && e.target.tagName === 'IMG') e.preventDefault();
     });
   }
+  // ------------------------------------------------- Kopf und Zurück
+
+  const LOGO = '<svg class="logo" viewBox="0 0 1120 631.81" aria-hidden="true"><path fill="#ECEDF2" d="M65.03 509.42L294.2 82.33A42.36 42.36 0 0 1 368.85 82.33L483.44 295.87A42.36 42.36 0 0 1 466.14 353.23A42.36 42.36 0 0 1 408.78 335.93L331.53 191.95L139.69 549.47A42.36 42.36 0 0 1 82.33 566.77A42.36 42.36 0 0 1 65.03 509.42Z"/><path fill="#FE7971" d="M521.98 509.42L751.15 82.33A42.36 42.36 0 0 1 825.8 82.33L1054.97 509.42A42.36 42.36 0 0 1 1037.67 566.77A42.36 42.36 0 0 1 980.31 549.47L788.47 191.95L596.63 549.47A42.36 42.36 0 0 1 539.28 566.77A42.36 42.36 0 0 1 521.98 509.42Z"/></svg>';
+  const STIL = `
+    .jass-marke { display: flex; width: fit-content; align-items: center; gap: 10px; text-decoration: none; color: var(--text, #eceef3); -webkit-tap-highlight-color: transparent; }
+    .jass-marke .logo { width: 44px; height: 25px; display: block; }
+    .jass-marke span { font-family: "Space Grotesk", "Inter", system-ui, sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.01em; }
+    .jass-marke ~ .screen { margin-top: 12px; }
+    html[data-design="raster"] .jass-marke .logo path:first-child { fill: #121212; }
+    .mit-jass-marke .brand-badge, .mit-jass-marke .topbar a.icon-btn[aria-label="Zur Startseite"] { display: none !important; }`;
+
+  const istStartseite = () => /\/(index\.html)?$/.test(root.location.pathname);
+
+  function marke() {
+    const d = root.document;
+    if (istStartseite() || d.querySelector('.jass-marke')) return;
+    const app = d.querySelector('.app');
+    if (!app) return;
+    const a = d.createElement('a');
+    a.className = 'jass-marke';
+    a.href = 'index.html';
+    a.setAttribute('aria-label', 'Jass – zur Startseite');
+    a.innerHTML = LOGO + '<span>Jass</span>';
+    app.insertBefore(a, app.firstChild);
+    d.documentElement.classList.add('mit-jass-marke');
+  }
+
+  // Kommt man von einer anderen Seite dieser App? Dann ist «Zurück» der
+  // letzte Schritt im Browser – nicht ein festes Ziel.
+  function ausDerApp() {
+    try {
+      if (root.history.length < 2 || !root.document.referrer) return false;
+      return new URL(root.document.referrer).origin === root.location.origin;
+    } catch (e) { return false; }
+  }
+
+  if (root.document && root.location) {
+    const stil = root.document.createElement('style');
+    stil.textContent = STIL;
+    root.document.head.appendChild(stil);
+    if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', marke);
+    else marke();
+    root.document.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const z = e.target.closest && e.target.closest('.topbar a.icon-btn[aria-label="Zurück"]');
+      if (!z || !ausDerApp()) return;
+      e.preventDefault();
+      root.history.back();
+    });
+  }
+
   root.JassDesign = { DESIGNS, setze, gespeichert, ladeSchrift };
 })(typeof self !== 'undefined' ? self : globalThis);

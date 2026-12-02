@@ -40,7 +40,7 @@
 <body>
   <div class="app" id="einrichten" style="--max: 640px">
     <div class="topbar">
-      <a class="icon-btn" href="index.html" aria-label="Zurück zur Startseite">←</a>
+      <a class="icon-btn" href="index.html" aria-label="Zurück">←</a>
       <div class="topbar-titel"><span class="eyebrow">Schieber</span><h1>Gegen Computer</h1></div>
     </div>
 
@@ -444,7 +444,7 @@
         angesagtVon: ab.angesagtVon, punkte: spiel.summe[0], gegner: spiel.summe[1], partieId: partie && partie.id,
       };
       if (ZIEL.ergebnis) E.schreibe(ZIEL.ergebnis, ergebnis);
-      location.href = ZIEL.fertig;
+      location.replace(ZIEL.fertig);   // ersetzt das Spiel: «Zurück» führt nicht ins fertige Spiel
     }
 
     function zeigeSpielende() {
@@ -478,7 +478,7 @@
       box.querySelector('#markieren').addEventListener('click', zeigeMarkieren);
       E.anzeigeFormular(box.querySelector('#menuAnzeige'), anzeige, (a) => { speichereAnzeige(a); K.setzeFarben(a.farben); tisch.zeichne(); });
       box.querySelector('#abbrechen').addEventListener('click', () => {
-        if (trainerModus) { location.href = ZIEL.abbruch; return; }
+        if (trainerModus) { location.replace(ZIEL.abbruch); return; }
         zurEinrichtung();
       });
     }
