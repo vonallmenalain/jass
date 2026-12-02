@@ -56,6 +56,14 @@ test('mehrere Durchgänge: Schnitt, Spannweite, typischer Durchgang', () => {
   assert.deepEqual(erg.laeufe, [65, 115, 90, 124]);
   assert.equal(erg.zuege, 'c', 'am nächsten beim Schnitt 98.5');
   assert.equal(erg.beispiel, 90);
+  assert.equal(erg.bester.zuege, 'd', 'der beste Durchgang');
+  assert.deepEqual(erg.bester.punkte, [124, 33]);
+  // aus der Sicht von Team 1 (online auf Platz 1 oder 3)
+  const t1 = O.zusammenfassen([l(65, 'a'), l(115, 'b'), l(90, 'c'), l(124, 'd')], 1);
+  assert.equal(t1.bester.zuege, 'a');
+  assert.equal(t1.min, 33);
+  assert.equal(t1.max, 92);
+  assert.equal(t1.zuege, 'c', 'Team 1: Schnitt 58.5, am nächsten 67');
   assert.equal(O.DURCHGAENGE, 8);
   const html = O.werteHtml({ schnitt: 120, gespielt: 91, partie: { ende: 1, runden: [], optimiert: erg } });
   assert.match(html, /<b>99<\/b><small>65–124<\/small>/);

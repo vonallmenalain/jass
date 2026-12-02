@@ -2,15 +2,19 @@
  * jass-optimieren.js – eine gespielte Trainer-Runde vom Computer nachspielen.
  * ---------------------------------------------------------------------------
  * Genau dieselbe Verteilung (alle vier Hände) und dieselbe Ansage, aber auf
- * allen vier Plätzen spielt der Computer («Schwer», Rechentiefe «Normal»). Er kennt dabei nur seine eigenen Karten – wie ein Mensch.
+ * allen vier Plätzen spielt der Computer (Rechentiefe «Normal», gespielte
+ * Partien so genau wie gespielt). Er kennt dabei nur seine eigenen Karten –
+ * wie ein Mensch.
  * Heraus kommt, wie viele Punkte mit diesen Karten drin lagen.
  *
  *   JassOptimieren.vorbereiten(regeln, aufzeichnung)   → Spiel nach der Ansage
  *   JassOptimieren.nachspielen(regeln, aufzeichnung, rechnen, beiZug)
  *                                                       → { punkte, zuege, code }
- *   JassOptimieren.starte(partie, beiFortschritt, anzahl, { runde, rechnen })
+ *   JassOptimieren.starte(partie, beiFortschritt, anzahl, { runde, rechnen, team })
  *                                     → Promise: 8 Durchgänge in Workern,
- *                                     { punkte (Schnitt), min, max, zuege }
+ *                                     { punkte (Schnitt), min, max, zuege (der
+ *                                     Durchgang am nächsten beim Schnitt),
+ *                                     bester: { punkte, zuege, abrechnung } }
  *   JassOptimieren.werteHtml({ schnitt, gespielt, partie, gespieltAnsehen })
  *   JassOptimieren.verbinde(element, partie, speichern, beiFertig, beiAnsehen, beiGespielt)
  *   JassOptimieren.alsPartie(partie, rundeIndex?)  → der typische Durchgang als
@@ -82,17 +86,20 @@
   // mehrere Durchgänge, parallel in Workern, und davon der Schnitt.
   const DURCHGAENGE = 8;
 
-  // Schnitt, Spannweite und der Durchgang am nächsten beim Schnitt (für
-  // «So spielt der Computer»).
-  function zusammenfassen(laeufe) {
+  // Schnitt, Spannweite, der Durchgang am nächsten beim Schnitt («Ø-Lauf»)
+  // und der beste Durchgang – aus der Sicht des eigenen Teams (team, sonst 0).
+  function zusammenfassen(laeufe, team) {
+    const t = team === 1 ? 1 : 0;
     const n = laeufe.length;
-    const mittel = [0, 1].map((t) => laeufe.reduce((a, l) => a + l.punkte[t], 0) / n);
-    const eigene = laeufe.map((l) => l.punkte[0]);
-    const typisch = laeufe.reduce((a, l) => (Math.abs(l.punkte[0] - mittel[0]) < Math.abs(a.punkte[0] - mittel[0]) ? l : a));
-    const minMax = [0, 1].map((t) => { const l = laeufe.map((x) => x.punkte[t]); return [Math.min(...l), Math.max(...l)]; });
+    const mittel = [0, 1].map((x) => laeufe.reduce((a, l) => a + l.punkte[x], 0) / n);
+    const eigene = laeufe.map((l) => l.punkte[t]);
+    const typisch = laeufe.reduce((a, l) => (Math.abs(l.punkte[t] - mittel[t]) < Math.abs(a.punkte[t] - mittel[t]) ? l : a));
+    const bester = laeufe.reduce((a, l) => (l.punkte[t] > a.punkte[t] ? l : a));
+    const minMax = [0, 1].map((x) => { const l = laeufe.map((y) => y.punkte[x]); return [Math.min(...l), Math.max(...l)]; });
     return {
-      punkte: mittel.map((x) => Math.round(x)), laeufe: eigene, min: Math.min(...eigene), max: Math.max(...eigene), minMax,
-      zuege: typisch.zuege, abrechnung: typisch.abrechnung, beispiel: typisch.punkte[0], rechnen: typisch.rechnen,
+      punkte: mittel.map((x) => Math.round(x)), laeufe: eigene, min: Math.min(...eigene), max: Math.max(...eigene), minMax, team: t,
+      zuege: typisch.zuege, abrechnung: typisch.abrechnung, beispiel: typisch.punkte[t], rechnen: typisch.rechnen,
+      bester: { punkte: bester.punkte.slice(), zuege: bester.zuege, abrechnung: bester.abrechnung },
     };
   }
 
@@ -118,7 +125,7 @@
         if (vorbei) return;
         vorbei = true;
         worker.forEach((w) => w.terminate());
-        if (x) fehler(x); else ok(zusammenfassen(laeufe));
+        if (x) fehler(x); else ok(zusammenfassen(laeufe, o.team));
       };
       const gib = (w) => {
         if (naechster >= n) return;
@@ -148,7 +155,7 @@
         // Ohne Worker (sehr alte Browser): zwei Durchgänge direkt.
         try {
           for (let i = 0; i < 2; i++) laeufe.push(nachspielen(daten.regeln, daten.aufzeichnung, daten.rechnen));
-          ok(zusammenfassen(laeufe));
+          ok(zusammenfassen(laeufe, o.team));
         } catch (x) { fehler(x); }
         return;
       }
