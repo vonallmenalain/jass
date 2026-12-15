@@ -53,6 +53,10 @@
     .muster[data-m="gold"] .zeile span { background: #12224a; border: 1px solid rgba(216,180,90,.35); }
     .muster[data-m="gold"] .zeile span:first-child { background: #d8b45a; border: 0; }
     @media (min-width: 640px) { .designs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .widget-app { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+    .widget-app p { margin: 0; font-size: 14px; line-height: 1.4; }
+    .widget-app small { color: var(--muted-2); font-size: 12.5px; line-height: 1.4; }
+    .widget-app a { text-decoration: none; }
   </style>
 </head>
 <body>
@@ -74,6 +78,12 @@
     <div class="panel stack">
       <h2>Startseite</h2>
       <label class="schalter"><span class="text"><span>Quick Trumpf</span><small>Neun Karten: Was trumpfst du?</small></span><input type="checkbox" id="quickTrumpf"></label>
+      <!-- nur auf Android: die App mit dem Widget (android/README.md) -->
+      <div class="widget-app" id="widgetApp" hidden>
+        <p><b>Als Widget auf dem Startbildschirm</b><br><small>Die Android-App «Jass» bringt «Was trumpfst du?» als Widget mit: Trumpf direkt auf dem Startbildschirm wählen, die App zeigt dann, was der Computer gemacht hätte.</small></p>
+        <a class="btn btn-klein" href="https://github.com/vonallmenalain/jass/releases/latest/download/jass-widget.apk">Android-App herunterladen</a>
+        <small>Die Datei öffnen und die Installation erlauben. Danach den Startbildschirm lange drücken → Widgets → Jass.</small>
+      </div>
     </div>
     <div class="panel stack">
       <h2>Spielregeln</h2>
@@ -99,6 +109,7 @@
     const regeln = E.ladeRegeln();
     const anzeige = E.ladeAnzeige();
     for (const [id] of D.DESIGNS) D.ladeSchrift(id);
+    $('widgetApp').hidden = !/Android/i.test(navigator.userAgent);
 
     function zeichneDesigns() {
       $('designs').innerHTML = D.DESIGNS.map(([id, name]) => `

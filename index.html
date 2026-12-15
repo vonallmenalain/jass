@@ -319,12 +319,17 @@
     // wählen»), und zeigt nach der Antwort seine Wahl mit einem kurzen Grund.
     // Danach kann man mit denselben Karten umwählen und sieht die Punkte.
     // Abschalten unter ⚙ (anzeige.quickTrumpf); ✕ gilt nur bis zum nächsten Besuch.
+    // Das Android-Widget (android/) öffnet index.html?quick=<9 Karten>&wahl=<Ansage>:
+    // genau diese Hand, die Wahl ist schon getroffen, gleich die Antwort des
+    // Computers – auch wenn Quick Trumpf unter ⚙ ausgeschaltet ist.
     (function () {
       const J = window.JassEngine, B = window.JassBot, K = window.JassKarten, E = window.JassEinstellungen;
       if (!J || !B || !K || !E) return;
       const $ = (id) => document.getElementById(id);
       const anzeige = E.ladeAnzeige();
-      if (anzeige.quickTrumpf === false) return;
+      const link = new URLSearchParams(location.search);
+      const linkHand = J.handAusText(link.get('quick'));
+      if (anzeige.quickTrumpf === false && !linkHand) return;
       const regeln = E.ladeRegeln();
       if (K.setzeBild) K.setzeBild(anzeige.kartenbild);
       if (K.setzeFarben) K.setzeFarben(anzeige.farben);
@@ -349,8 +354,8 @@
         const andere = modi.filter((c) => J.MODI[c].trumpf < 0);
         $('quickWahl').innerHTML = [farben, andere].filter((z) => z.length).map((z) => `<div class="zeile">${z.map(knopf).join('')}</div>`).join('');
       }
-      function neu() {
-        hand = J.verteile(J.zufall(J.neuerSeed()))[0];
+      function neu(vorgabe) {
+        hand = vorgabe || J.verteile(J.zufall(J.neuerSeed()))[0];
         liste = null; wahl = null;
         zeichneKarten(null);
         zeichneWahl();
@@ -401,10 +406,7 @@
         // nach der Runde zurück auf die Startseite.
         $('quickSpielen').href = 'jass-spiel.html?hand=' + hand.join('.') + '&trainer=1&zurueck=start&ansage=' + encodeURIComponent(wahl);
       }
-      $('quickWahl').addEventListener('click', (e) => {
-        // auch nach der Antwort: umwählen zeigt die Punkte der neuen Wahl
-        const b = e.target.closest('[data-wahl]');
-        if (!b) return;
+      function waehle(b) {
         wahl = b.dataset.wahl;
         if (liste) { zeigeErgebnis(); return; }
         $('quickWahl').classList.add('fertig');
@@ -413,8 +415,13 @@
           $('quickErgebnis').innerHTML = '<p class="klein">Der Computer rechnet noch …</p><div class="quick-balken"><span id="quickBalken"></span></div>';
           $('quickErgebnis').hidden = false;
         }
+      }
+      $('quickWahl').addEventListener('click', (e) => {
+        // auch nach der Antwort: umwählen zeigt die Punkte der neuen Wahl
+        const b = e.target.closest('[data-wahl]');
+        if (b) waehle(b);
       });
-      $('quickNochmal').addEventListener('click', neu);
+      $('quickNochmal').addEventListener('click', () => neu());
       // Für den Verlauf: was der Computer zu dieser Hand gerechnet hat.
       $('quickSpielen').addEventListener('click', () => {
         try { localStorage.setItem('jass-quick-v1', JSON.stringify({ hand, wahl, werte: liste.map((x) => ({ c: x.code, p: Math.round(x.punkte * 10) / 10 })), n: liste[0].n })); } catch (e) { /* egal */ }
@@ -425,7 +432,13 @@
       // ausgeblendet gilt nur für einen Besuch.
       window.addEventListener('pageshow', (e) => { if (e.persisted && box.hidden) { box.hidden = false; neu(); } });
       box.hidden = false;
-      neu();
+      neu(linkHand);
+      if (linkHand) {
+        // nur einmal: «Nochmal», Neuladen und Zurück geben wieder neue Karten
+        history.replaceState(null, '', location.pathname);
+        const b = [...$('quickWahl').querySelectorAll('[data-wahl]')].find((x) => x.dataset.wahl === link.get('wahl'));
+        if (b) waehle(b);
+      }
     })();
   </script>
   <script>
