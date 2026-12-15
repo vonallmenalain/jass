@@ -1,7 +1,6 @@
 package app.alae.jass;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -16,7 +15,7 @@ import android.os.Looper;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
-import java.util.Arrays;
+import java.util.List;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -46,18 +45,25 @@ public class StartTest {
 
     @Test
     public void vomWidgetOhneAbsturz() {
-        int id = widgets.createWidget(TrumpfWidget.class, R.layout.widget_trumpf);
-        int[] vorher = TrumpfWidget.hand(app, id);
-        // genau der Intent, den der Knopf «Herz Trumpf» schickt
-        assertTrue(widgets.getViewFor(id).findViewById(R.id.w_t1).performClick());
-        Intent start = shadowOf(app).getNextStartedActivity();
-        assertNotNull(start);
+        Computer.Rechner vorher = Computer.rechner;
+        Computer.rechner = new FesterRechner(FesterRechner.HERZ);
+        TrumpfWidget.arbeit = Runnable::run;
+        try {
+            int id = widgets.createWidget(TrumpfWidget.class, R.layout.widget_trumpf);
+            // «Herz» wählen, dann «Details»: genau der Intent, den das Widget schickt
+            assertTrue(widgets.getViewFor(id).findViewById(R.id.w_t1).performClick());
+            List<Intent> b = shadowOf(app).getBroadcastIntents();
+            new TrumpfWidget().onReceive(app, b.get(b.size() - 1));
+            assertTrue(widgets.getViewFor(id).findViewById(R.id.details).performClick());
+            Intent start = shadowOf(app).getNextStartedActivity();
+            assertNotNull(start);
+            assertTrue(start.getDataString().contains("&wahl=T1"));
 
-        ActivityController<StartActivity> a = Robolectric.buildActivity(StartActivity.class, start).setup();
-        // die Hand ist gespielt: im Widget liegen neue Karten
-        assertFalse(Arrays.equals(vorher, TrumpfWidget.hand(app, id)));
-        assertFalse(a.get().getIntent().hasExtra(TrumpfWidget.EXTRA_WIDGET));
-        a.pause().stop().destroy();
+            ActivityController<StartActivity> a = Robolectric.buildActivity(StartActivity.class, start).setup();
+            a.pause().stop().destroy();
+        } finally {
+            Computer.rechner = vorher;
+        }
     }
 
     @Test

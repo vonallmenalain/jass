@@ -3,7 +3,7 @@ plugins {
 }
 
 // Die Versionsnummer zählt bei jedem Release eins hoch (android/README.md).
-def versionNr = 2
+def versionNr = 3
 
 android {
     namespace = 'app.alae.jass'
@@ -11,7 +11,8 @@ android {
 
     defaultConfig {
         applicationId = 'app.alae.jass'
-        minSdk = 24
+        // Android 8: ab da gibt es die JavaScript-Sandbox für den Computer im Widget
+        minSdk = 26
         targetSdk = 36
         versionCode = versionNr
         versionName = "1.${versionNr - 1}"
@@ -56,9 +57,44 @@ android {
     }
 }
 
+// Der Computer im Widget rechnet mit denselben Dateien wie die Website:
+// jass-engine.js und jass-bot.js aus dem Hauptordner, dazu src/main/js
+// (widget-rechnung.js). In der APK unter assets/widget/ (Computer.java).
+abstract class WidgetSkripte extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getQuellen()
+
+    @OutputDirectory
+    abstract DirectoryProperty getZiel()
+
+    @Inject
+    abstract FileSystemOperations getDateien()
+
+    @TaskAction
+    void kopieren() {
+        dateien.sync {
+            from(quellen)
+            into(ziel.dir('widget'))
+        }
+    }
+}
+
+def widgetSkripte = tasks.register('widgetSkripte', WidgetSkripte) {
+    quellen.from(rootProject.file('../jass-engine.js'), rootProject.file('../jass-bot.js'), file('src/main/js'))
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets.addGeneratedSourceDirectory(widgetSkripte, { it.ziel })
+    }
+}
+
 dependencies {
     // Trusted Web Activity: öffnet https://jass.alae.app im Chrome, ohne Adressleiste
     implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+    // JavaScript ohne Fenster (Android System WebView): der Computer im Widget
+    implementation 'androidx.javascriptengine:javascriptengine:1.1.1'
 
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.16'

@@ -11,6 +11,8 @@ final class Hand {
 
     /** Ansagen der Knöpfe im Widget, wie JassEngine.MODI. */
     static final String[] WAHL = {"T0", "T1", "T2", "T3", "OBE", "UNE"};
+    /** wie JassEngine.MODI[…].lang */
+    static final String[] WAHL_NAME = {"Schaufel Trumpf", "Herz Trumpf", "Kreuz Trumpf", "Ecke Trumpf", "Obenabe", "Undenufe"};
 
     private static final String[] FARBEN = {"Schaufel", "Herz", "Kreuz", "Ecke"};
     private static final String[] WERTE = {"Sechs", "Sieben", "Acht", "Neun", "Zehn", "Bauer", "Dame", "König", "Ass"};
@@ -20,6 +22,12 @@ final class Hand {
     static int farbe(int karte) { return karte / 9; }
 
     static int wert(int karte) { return karte % 9; }
+
+    /** Name einer Ansage (T1 → Herz Trumpf), null wenn unbekannt. */
+    static String wahlName(String code) {
+        for (int i = 0; i < WAHL.length; i++) if (WAHL[i].equals(code)) return WAHL_NAME[i];
+        return null;
+    }
 
     static String name(int karte) { return FARBEN[farbe(karte)] + " " + WERTE[wert(karte)]; }
 
