@@ -8,10 +8,12 @@
  *   JassKarten.rueckseite()             die Rückseite
  *   JassKarten.zeichen(farbe, gross)    nur das Farbzeichen (für Knöpfe)
  *   JassKarten.setzeFarben('klassisch' | 'vier')
- *   JassKarten.setzeBild('foto' | 'eigen' | 'klassisch')
+ *   JassKarten.setzeBild('foto' | 'familie' | 'eigen' | 'klassisch')
  *
  * «foto» sind unsere eigenen Karten (karten/foto/, aus Fotos des Kartensatzes
  * von jasskarten.ch, ohne Schrift und Logo – siehe karten/README.md).
+ * «familie» («Familie von Allmen») sind dieselben Karten, aber Bauer, Dame
+ * und König mit Gesichtern aus der Familie (karten/familie/).
  *
  * «Klassisch» zeigt den freien Kartensatz SVG-cards (David Bellot, LGPL,
  * karten/README.md) – echte französische Karten mit Bildfiguren.
@@ -47,7 +49,9 @@
   const KLASSISCH_MASS = 140 / 253.67;
   const KLASSISCH_LAGE = `translate(${((100 - 166.58 * KLASSISCH_MASS) / 2).toFixed(2)} 0) scale(${KLASSISCH_MASS.toFixed(5)}) translate(-1.25 5.01)`;
 
-  function setzeBild(name) { bild = name === 'klassisch' || name === 'foto' ? name : 'eigen'; }
+  function setzeBild(name) { bild = ['klassisch', 'foto', 'familie'].includes(name) ? name : 'eigen'; }
+  // Fotos (auch «Familie von Allmen»): schmaler als das Feld 100 × 140
+  const mitFotos = () => bild === 'foto' || bild === 'familie';
   // Kartenrücken: 'alae' (schwarz mit dem Zeichen von alae.app) oder 'rot'.
   let ruecken = 'alae';
   function setzeRuecken(name) { ruecken = name === 'rot' ? 'rot' : 'alae'; }
@@ -67,7 +71,9 @@
   const STERN = (x) => `<g transform="translate(${x} 6)"><circle cx="8" cy="8" r="8" fill="#fe7971"/><path d="M8 2.5l1.6 3.4 3.7.4-2.8 2.5.8 3.6L8 10.6l-3.3 1.8.8-3.6-2.8-2.5 3.7-.4Z" fill="#fff"/></g>`;
 
   function svgFoto(k, o) {
-    const datei = 'karten/foto/' + FOTO_FARBE[J.farbeVon(k)] + '-' + FOTO_WERT[J.wertVon(k)] + '.webp';
+    const w = J.wertVon(k);
+    const familie = bild === 'familie' && w >= J.WB && w <= J.WK;
+    const datei = 'karten/' + (familie ? 'familie/' : 'foto/') + FOTO_FARBE[J.farbeVon(k)] + '-' + FOTO_WERT[w] + '.webp';
     const titel = J.kartenName(k, o.code);
     const trumpf = o.trumpf
       ? `<rect x="${(FOTO_X + 1.2).toFixed(2)}" y="1.2" width="${(FOTO_B - 2.4).toFixed(2)}" height="137.6" rx="4.5" fill="none" stroke="#fe7971" stroke-width="3"/>${STERN(FOTO_X + FOTO_B - 21)}`
@@ -117,7 +123,7 @@
   function svg(k, opt) {
     const o = opt || {};
     if (bild === 'klassisch') return svgKlassisch(k, o);
-    if (bild === 'foto') return svgFoto(k, o);
+    if (mitFotos()) return svgFoto(k, o);
     const f = J.farbeVon(k);
     const w = J.wertVon(k);
     const farbe = farben[f];
@@ -152,7 +158,7 @@
 
   function rueckseite() {
     if (ruecken === 'alae') {
-      const schmalA = bild === 'foto' ? `transform="translate(${FOTO_X.toFixed(2)} 0) scale(${(FOTO_B / 100).toFixed(4)} 1)"` : '';
+      const schmalA = mitFotos() ? `transform="translate(${FOTO_X.toFixed(2)} 0) scale(${(FOTO_B / 100).toFixed(4)} 1)"` : '';
       return `<svg class="karte-svg" viewBox="0 0 100 140" aria-hidden="true"><g ${schmalA}>
         <rect x="1" y="1" width="98" height="138" rx="9" fill="#0b0c10" stroke="#2a2d36" stroke-width="1.5"/>
         <rect x="6.5" y="6.5" width="87" height="127" rx="6" fill="none" stroke="#FE7971" stroke-opacity=".45" stroke-width="1"/>
@@ -163,7 +169,7 @@
       return `<svg class="karte-svg" viewBox="0 0 100 140" aria-hidden="true"><use href="${KLASSISCH_DATEI}#back" transform="${KLASSISCH_LAGE}" fill="#991b1b"/></svg>`;
     }
     // Bei unseren Karten so schmal wie die Fotos.
-    const schmal = bild === 'foto' ? `transform="translate(${FOTO_X.toFixed(2)} 0) scale(${(FOTO_B / 100).toFixed(4)} 1)"` : '';
+    const schmal = mitFotos() ? `transform="translate(${FOTO_X.toFixed(2)} 0) scale(${(FOTO_B / 100).toFixed(4)} 1)"` : '';
     return `<svg class="karte-svg" viewBox="0 0 100 140" aria-hidden="true"><g ${schmal}>
       <defs><pattern id="jr" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#7f1d1d"/><rect width="5" height="10" fill="#991b1b"/></pattern></defs>
       <rect x="1.5" y="1.5" width="97" height="137" rx="9" fill="#fffdf8" stroke="#d6d3d1" stroke-width="1.5"/>
