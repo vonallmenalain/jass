@@ -2,11 +2,12 @@ name: Android-Widget
 
 # Die Android-App mit dem Widget «Was trumpfst du?» (android/README.md).
 on:
+  # jass-engine.js und jass-bot.js rechnen auch im Widget (assets/widget/)
   pull_request:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'jass-engine.js', 'jass-bot.js', '.github/workflows/android.yml']
   push:
     branches: [main]
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'jass-engine.js', 'jass-bot.js', '.github/workflows/android.yml']
   # Von Hand: signierte APK bauen und als Release «Widget-App» veröffentlichen.
   # Braucht die Secrets JASS_KEYSTORE_B64 und JASS_KEYSTORE_PASSWORT.
   workflow_dispatch:

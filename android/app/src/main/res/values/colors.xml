@@ -7,6 +7,10 @@
     <color name="text">#eceef3</color>
     <color name="leise">#8b93a7</color>
     <color name="akzent">#fe7971</color>
+    <color name="akzent_gedrueckt">#e5625a</color>
+    <color name="akzent_text">#1b0d0c</color>
+    <!-- .quick-wahl button.beste: so wie der Computer -->
+    <color name="richtig">#4ade80</color>
     <color name="knopf">#fffdf8</color>
     <color name="knopf_gedrueckt">#e8e4da</color>
     <color name="knopf_text">#111827</color>

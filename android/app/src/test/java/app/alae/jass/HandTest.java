@@ -59,4 +59,12 @@ public class HandTest {
         assertEquals("Herz Bauer", Hand.name(karte(H, WB)));
         assertEquals("Ecke Ass", Hand.name(35));
     }
+
+    @Test
+    public void namenDerAnsagen() {
+        org.junit.Assert.assertEquals("Herz Trumpf", Hand.wahlName("T1"));
+        org.junit.Assert.assertEquals("Undenufe", Hand.wahlName("UNE"));
+        org.junit.Assert.assertNull(Hand.wahlName("SLO"));
+        org.junit.Assert.assertNull(Hand.wahlName(null));
+    }
 }

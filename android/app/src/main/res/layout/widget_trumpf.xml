@@ -141,113 +141,185 @@
                 android:src="@drawable/karte_27" />
     </LinearLayout>
 
-    <LinearLayout
+    <!-- unten 86 dp: erst die sechs Knöpfe, nach der Wahl die Antwort -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:baselineAligned="false"
-        android:orientation="horizontal">
+        android:layout_height="86dp"
+        android:layout_marginTop="10dp">
 
-            <FrameLayout
-                android:id="@+id/w_t0"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/knopf"
-                android:contentDescription="@string/schaufel_trumpf">
+        <LinearLayout
+            android:id="@+id/wahl"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/zeichen_schaufel" />
-            </FrameLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
 
-            <FrameLayout
-                android:id="@+id/w_t1"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/knopf"
-                android:contentDescription="@string/herz_trumpf">
+                    <FrameLayout
+                        android:id="@+id/w_t0"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/knopf"
+                        android:contentDescription="@string/schaufel_trumpf">
 
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/zeichen_herz" />
-            </FrameLayout>
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/zeichen_schaufel" />
+                    </FrameLayout>
 
-            <FrameLayout
-                android:id="@+id/w_t2"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/knopf"
-                android:contentDescription="@string/kreuz_trumpf">
+                    <FrameLayout
+                        android:id="@+id/w_t1"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/knopf"
+                        android:contentDescription="@string/herz_trumpf">
 
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/zeichen_kreuz" />
-            </FrameLayout>
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/zeichen_herz" />
+                    </FrameLayout>
 
-            <FrameLayout
-                android:id="@+id/w_t3"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:background="@drawable/knopf"
-                android:contentDescription="@string/ecke_trumpf">
+                    <FrameLayout
+                        android:id="@+id/w_t2"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/knopf"
+                        android:contentDescription="@string/kreuz_trumpf">
 
-                <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_gravity="center"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/zeichen_ecke" />
-            </FrameLayout>
-    </LinearLayout>
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/zeichen_kreuz" />
+                    </FrameLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:baselineAligned="false"
-        android:orientation="horizontal">
+                    <FrameLayout
+                        android:id="@+id/w_t3"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/knopf"
+                        android:contentDescription="@string/ecke_trumpf">
+
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/zeichen_ecke" />
+                    </FrameLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/w_obe"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/knopf"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:text="@string/obenabe"
+                        android:textColor="@color/knopf_text"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/w_une"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/knopf"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:text="@string/undenufe"
+                        android:textColor="@color/knopf_text"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Antwort des Computers (TrumpfWidget, Computer.Antwort.text) -->
+        <LinearLayout
+            android:id="@+id/antwort"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone">
 
             <TextView
-                android:id="@+id/w_obe"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:id="@+id/ergebnis"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
                 android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/knopf"
-                android:gravity="center"
-                android:maxLines="1"
-                android:text="@string/obenabe"
-                android:textColor="@color/knopf_text"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:autoSizeMaxTextSize="14sp"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeStepGranularity="0.5sp"
+                android:autoSizeTextType="uniform"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:text="@string/vorschau_antwort"
+                android:textColor="@color/text"
+                android:textSize="14sp" />
 
-            <TextView
-                android:id="@+id/w_une"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:background="@drawable/knopf"
-                android:gravity="center"
-                android:maxLines="1"
-                android:text="@string/undenufe"
-                android:textColor="@color/knopf_text"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-    </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:layout_marginTop="6dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/naechstes"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="3"
+                    android:background="@drawable/knopf_akzent"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/naechstes_blatt"
+                    android:textColor="@color/akzent_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/details"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="2"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/knopf"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/details"
+                    android:textColor="@color/knopf_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 </LinearLayout>

@@ -1,6 +1,5 @@
 package app.alae.jass;
 
-import android.appwidget.AppWidgetManager;
 import android.os.Bundle;
 import android.util.Log;
 
@@ -11,27 +10,11 @@ import androidx.browser.customtabs.CustomTabsCallback;
 import com.google.androidbrowserhelper.trusted.LauncherActivity;
 
 /**
- * Öffnet Jass als Trusted Web Activity. Kommt der Aufruf aus dem Widget, ist
- * die Hand dort gespielt: Das Widget bekommt gleich neue Karten, damit beim
- * Zurückkommen eine neue Frage wartet. Die Seite selbst zeigt die Analyse.
+ * Öffnet Jass als Trusted Web Activity – vom App-Symbol «Jass Widget» und von
+ * «Details» im Widget (dann mit index.html?quick=…&wahl=…).
  */
 public class StartActivity extends LauncherActivity {
     private static final String TAG = "Jass";
-
-    @Override
-    protected void onCreate(Bundle zustand) {
-        int widget = getIntent().getIntExtra(TrumpfWidget.EXTRA_WIDGET, AppWidgetManager.INVALID_APPWIDGET_ID);
-        if (zustand == null && widget != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            getIntent().removeExtra(TrumpfWidget.EXTRA_WIDGET);
-            try {
-                TrumpfWidget.neueHand(this, widget);
-            } catch (RuntimeException e) {
-                // neue Karten sind nett, aber kein Grund, die App nicht zu öffnen
-                Log.w(TAG, "Widget nicht neu gemischt", e);
-            }
-        }
-        super.onCreate(zustand);
-    }
 
     /**
      * Chrome meldet Verstösse gegen die TWA-Qualitätsregeln (Seite mit 404,
