@@ -19,7 +19,7 @@
     farben: 'klassisch',  // immer Rot & Schwarz (die Auswahl «Vier Farben» gibt es nicht mehr)
     einTipp: false,       // Karte mit einem Tipp spielen (sonst: antippen, dann nochmals)
     rechnen: 'maximal',   // Rechentiefe der Computer, Tipps und Trainer: «maximal» = 1000 Verteilungen (JassBot.RECHENTIEFE)
-    kartenbild: 'foto',   // foto (unsere Karten) | eigen | klassisch (SVG-cards) – karten/README.md
+    kartenbild: 'foto',   // foto (unsere Karten) | familie (Familie von Allmen) | eigen | klassisch (SVG-cards) – karten/README.md
     stichWarten: true,    // gegen den Computer: der volle Stich bleibt liegen, bis man tippt
     austeilen: true,      // das Austeilen zeigen (Karten fliegen zu den Plätzen)
     teppich: 'alae',      // Jassteppich: gruen | ecken | trumpf | alae | kreuz (jass-tisch.js TEPPICHE)
@@ -266,7 +266,7 @@
       container.innerHTML = `
         ${o.tempo !== false ? `<div class="stack" style="gap:8px;padding:6px 0 10px"><span>Tempo der Computer</span>${segmente('tempo', [['langsam', 'Langsam'], ['normal', 'Normal'], ['schnell', 'Schnell']], a.tempo)}</div>` : ''}
         ${o.rechnen !== false ? `<div class="stack" style="gap:8px;padding:6px 0 10px"><span>Rechentiefe</span>${segmente('rechnen', [['schnell', 'Schnell'], ['normal', 'Normal'], ['gruendlich', 'Gründlich'], ['maximal', 'Maximal']], a.rechnen)}<small class="muted klein">120 · 300 · 600 · 1000 durchgespielte Verteilungen</small></div>` : ''}
-        <div class="stack" style="gap:8px;padding:6px 0 10px"><span>Kartenbild</span>${segmente('kartenbild', [['foto', 'Unsere Karten'], ['eigen', 'Jass-App'], ['klassisch', 'Klassisch']], a.kartenbild)}</div>
+        <div class="stack" style="gap:8px;padding:6px 0 10px"><span>Kartenbild</span>${segmente('kartenbild', [['foto', 'Unsere Karten'], ['familie', 'Familie von Allmen'], ['eigen', 'Jass-App'], ['klassisch', 'Klassisch']], a.kartenbild)}</div>
         <div class="stack" style="gap:8px;padding:6px 0 10px"><span>Kartenrücken</span>${segmente('ruecken', [['alae', 'alae.app'], ['rot', 'Rot']], a.ruecken)}</div>
         ${o.spiel !== false ? `<div class="stack" style="gap:8px;padding:6px 0 10px"><span>Jassteppich</span>${segmente('teppich', [['gruen', 'Grün'], ['ecken', 'Vier Farben'], ['trumpf', 'Trumpf'], ['alae', 'alae.app'], ['kreuz', 'Schweiz']], a.teppich)}</div>
         <div class="stack" style="gap:8px;padding:6px 0 10px"><span>Töne am Tisch</span>${segmente('klang', (root.JassToene ? root.JassToene.KLAENGE : [['aus', 'Aus']]), a.klang)}

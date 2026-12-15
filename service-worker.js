@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jass-shell-v57';
+const CACHE_NAME = 'jass-shell-v58';
 const APP_SHELL = [
   './',
   './index.html',

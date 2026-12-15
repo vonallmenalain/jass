@@ -36,3 +36,17 @@ Ein zweiter Satz (carta.media, «Design geschützt») wurde nur zum Trainieren
 der Kartenerkennung verwendet, nicht als Kartenbild.
 
 In der App: Anzeige → Kartenbild «Unsere Karten» (Standard).
+
+## Familie von Allmen (`familie/`)
+
+Unsere Karten, aber die zwölf Bildkarten (Bauer, Dame, König) im selben
+Design neu gezeichnet, mit Gesichtern aus der Familie. Vorlage: PDF «Jass
+Bildkarten» (12 Seiten, eine Karte pro Seite), umgerechnet mit
+`werkzeuge/familienkarten.py`:
+
+- die Rahmenlinie der Vorlage liegt genau dort, wo sie bei `foto/` liegt
+  (23 px vom Rand) – so sind die Figuren gleich gross wie bei den Fotos,
+- Papier wie bei den Fotos (Weiss → 248), Ecken gerundet, WebP 400 × 625.
+
+Die Zahlenkarten und Asse kommen aus `foto/`. Das PDF selbst liegt nicht im
+Repo. In der App: Anzeige → Kartenbild «Familie von Allmen» (nicht Standard).
