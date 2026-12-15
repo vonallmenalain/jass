@@ -27,7 +27,9 @@ Ansicht ohne Titel (`TrumpfWidget.kompakt`, `layout/widget_trumpf_kompakt.xml`).
 ## Installieren
 
 1. Auf dem Telefon: Jass → ⚙ Einstellungen → «Android-App herunterladen»
-   (oder direkt `https://github.com/vonallmenalain/jass/releases/latest/download/jass-widget.apk`).
+   (`https://jass.alae.app/downloads/jass-widget.apk`, sobald der Netlify-Deploy
+   veröffentlicht ist – sonst direkt von GitHub:
+   `https://github.com/vonallmenalain/jass/raw/main/downloads/jass-widget.apk`).
 2. Die Datei öffnen, «Installation aus dieser Quelle» erlauben, installieren.
 3. Startbildschirm lange drücken → Widgets → Jass → «Was trumpfst du?» hinziehen.
 
@@ -64,12 +66,13 @@ installieren; dann gehört auch sein Fingerabdruck in `assetlinks.json`.
 Fingerabdruck (SHA-256) des aktuellen Schlüssels (Alias `jass`):
 `E3:44:04:C6:BF:22:E7:1B:89:BC:A0:BF:36:64:03:D9:CD:95:CB:18:CE:E5:73:3F:18:91:87:FA:DC:34:CE:66`
 
-Ein neues Release:
+Eine neue Version:
 
 1. `def versionNr` in `app/build.gradle` um eins erhöhen.
-2. Lokal: `JASS_KEYSTORE=/pfad/jass-widget.keystore JASS_KEYSTORE_PASSWORT=… ./gradlew assembleRelease`
-   und `app/build/outputs/apk/release/app-release.apk` als `jass-widget.apk` an
-   ein GitHub-Release `widget-v<Nummer>` hängen.
-3. Oder über GitHub: Secrets `JASS_KEYSTORE_B64` (die Keystore-Datei base64)
-   und `JASS_KEYSTORE_PASSWORT` anlegen, dann unter Actions → «Android-Widget»
-   → «Run workflow».
+2. `JASS_KEYSTORE=/pfad/jass-widget.keystore JASS_KEYSTORE_PASSWORT=… ./gradlew assembleRelease`
+   und `app/build/outputs/apk/release/app-release.apk` als
+   `downloads/jass-widget.apk` (im Repo-Hauptordner) einchecken – von dort
+   holen sie die Einstellungen.
+3. Wahlweise zusätzlich als GitHub-Release: Secrets `JASS_KEYSTORE_B64` (die
+   Keystore-Datei base64) und `JASS_KEYSTORE_PASSWORT` anlegen, dann unter
+   Actions → «Android-Widget» → «Run workflow».
