@@ -10,6 +10,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
         android:supportsRtl="false"
         android:theme="@style/Jass">
 
@@ -53,6 +54,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Zwei Bestandteile der Bibliothek androidbrowserhelper, die hier stehen
+          müssen: Beim Start schaltet LauncherActivity die Website-Einstellungen
+          (Verknüpfung beim langen Druck aufs App-Symbol, «Speicher verwalten»
+          in den App-Infos) ein oder aus. Fehlt die Activity im Manifest, wirft
+          Android «Component class … does not exist» und die App stürzt sofort
+          ab (Version 1). FocusActivity holt die App zurück nach vorn.
+        -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity">
+            <meta-data
+                android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="@string/start_url" />
+        </activity>
+        <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
         <!-- Das Startbild gibt die App so an Chrome weiter. -->
         <provider
