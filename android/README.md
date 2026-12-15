@@ -7,6 +7,9 @@ das Widget mit und öffnet https://jass.alae.app als **Trusted Web Activity**
 («Details» im Widget, das App-Symbol) – im Chrome, ohne Adressleiste, mit
 denselben Einstellungen und Daten wie die Web-App, denn beide leben in Chrome.
 
+Wie man so ein Widget für eine andere Web-App nachbaut (Aufbau, Checkliste,
+Stolperfallen, iPhone): [WIDGET-BAUPLAN.md](WIDGET-BAUPLAN.md).
+
 ## Das Widget
 
 Wie Quick Trumpf auf der Startseite: neun Karten (Kartenbild «Unsere Karten»),
