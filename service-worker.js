@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jass-shell-v56';
+const CACHE_NAME = 'jass-shell-v57';
 const APP_SHELL = [
   './',
   './index.html',
@@ -78,7 +78,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       try {
         const networkResponse = await fetch(request);
-        if (networkResponse && networkResponse.ok) {
+        // Nur Seiten ablegen – keine Downloads wie downloads/jass-widget.apk.
+        if (networkResponse && networkResponse.ok && (networkResponse.headers.get('content-type') || '').includes('text/html')) {
           const cache = await caches.open(CACHE_NAME);
           // Jede Seite unter ihrer eigenen Adresse ablegen (ohne ?…), nicht
           // alle als index.html – sonst zeigt die Startseite offline die
