@@ -571,6 +571,15 @@
     });
   }
 
+  // Eine Hand aus einem Link («3.14.22…», wie jass-spiel.html?hand= und das
+  // Android-Widget sie schreiben): genau neun verschiedene Karten, sonst null.
+  function handAusText(text) {
+    if (typeof text !== 'string' || !/^\d{1,2}(\.\d{1,2}){8}$/.test(text)) return null;
+    const hand = text.split('.').map(Number);
+    if (hand.some((k) => k > 35) || new Set(hand).size !== 9) return null;
+    return hand;
+  }
+
   const api = {
     FARBEN, WERTE, WERT_NAMEN, MODI, MODUS_REIHENFOLGE, STANDARD_REGELN, STAERKE, PUNKTE,
     W6, W7, W8, W9, W10, WB, WD, WK, WA, EFF_OBE, EFF_UNE, VERDECKT,
@@ -580,7 +589,7 @@
     zufall, mische, verteile, neuerSeed,
     neuesSpiel, neueRunde, ansageAmZug, darfSchieben, schieben, ansagen, aktuellerEff, erlaubteFuer, spiele,
     rundenAbrechnung, zielErreichtVon, rundeAbschliessen,
-    kartenName, kurzName, sortiereHand,
+    kartenName, kurzName, sortiereHand, handAusText,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

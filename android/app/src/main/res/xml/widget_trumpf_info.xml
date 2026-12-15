@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4 × 3 Felder; neue Karten nur auf Wunsch oder nach einer Wahl, nie nach Uhr. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:description="@string/widget_beschreibung"
+    android:initialLayout="@layout/widget_trumpf"
+    android:minWidth="250dp"
+    android:minHeight="180dp"
+    android:minResizeWidth="220dp"
+    android:minResizeHeight="170dp"
+    android:previewImage="@drawable/widget_vorschau"
+    android:previewLayout="@layout/widget_trumpf"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="3"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    tools:targetApi="s" />

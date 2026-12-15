@@ -1,0 +1,71 @@
+name: Android-Widget
+
+# Die Android-App mit dem Widget «Was trumpfst du?» (android/README.md).
+on:
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  # Von Hand: signierte APK bauen und als Release «Widget-App» veröffentlichen.
+  # Braucht die Secrets JASS_KEYSTORE_B64 und JASS_KEYSTORE_PASSWORT.
+  workflow_dispatch:
+    inputs:
+      veroeffentlichen:
+        description: 'Signierte APK als Release veröffentlichen'
+        type: boolean
+        default: true
+
+jobs:
+  bauen:
+    name: Widget-App bauen und testen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests, Lint, Debug-APK
+        working-directory: android
+        run: ./gradlew testDebugUnitTest lintRelease assembleDebug --console=plain
+      - name: Bilder des Widgets
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: widget-bilder
+          path: android/app/build/widget/
+          if-no-files-found: ignore
+
+      - name: Signierte APK
+        if: github.event_name == 'workflow_dispatch' && inputs.veroeffentlichen
+        working-directory: android
+        env:
+          JASS_KEYSTORE_B64: ${{ secrets.JASS_KEYSTORE_B64 }}
+          JASS_KEYSTORE_PASSWORT: ${{ secrets.JASS_KEYSTORE_PASSWORT }}
+        run: |
+          if [ -z "$JASS_KEYSTORE_B64" ] || [ -z "$JASS_KEYSTORE_PASSWORT" ]; then
+            echo "::error::Secrets JASS_KEYSTORE_B64 und JASS_KEYSTORE_PASSWORT fehlen (android/README.md)."
+            exit 1
+          fi
+          echo "$JASS_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/jass.keystore"
+          export JASS_KEYSTORE="$RUNNER_TEMP/jass.keystore"
+          ./gradlew assembleRelease --console=plain
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/jass-widget.apk"
+          rm -f "$JASS_KEYSTORE"
+      - name: Release
+        if: github.event_name == 'workflow_dispatch' && inputs.veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP "def versionNr = \K[0-9]+" android/app/build.gradle)
+          tag="widget-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/jass-widget.apk" --clobber
+          else
+            gh release create "$tag" "$RUNNER_TEMP/jass-widget.apk" --target "$GITHUB_SHA" \
+              --title "Widget-App $version" --notes "Android-App «Jass» mit dem Widget «Was trumpfst du?» – Anleitung: android/README.md"
+          fi

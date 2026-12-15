@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- wie das Design «Nacht & Koralle» (index.html, jass-design.js) -->
+    <color name="hintergrund">#0c0e13</color>
+    <color name="flaeche">#161a22</color>
+    <color name="linie">#1fffffff</color>
+    <color name="text">#eceef3</color>
+    <color name="leise">#8b93a7</color>
+    <color name="akzent">#fe7971</color>
+    <color name="knopf">#fffdf8</color>
+    <color name="knopf_gedrueckt">#e8e4da</color>
+    <color name="knopf_text">#111827</color>
+</resources>

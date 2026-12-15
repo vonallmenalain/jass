@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.alae.jass",
+      "sha256_cert_fingerprints": [
+        "E3:44:04:C6:BF:22:E7:1B:89:BC:A0:BF:36:64:03:D9:CD:95:CB:18:CE:E5:73:3F:18:91:87:FA:DC:34:CE:66"
+      ]
+    }
+  }
+]

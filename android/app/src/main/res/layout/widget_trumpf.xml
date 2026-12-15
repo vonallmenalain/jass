@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Widget «Was trumpfst du?» – wie Quick Trumpf auf der Startseite (index.html).
+  Die Karten setzt TrumpfWidget.java; hier steht eine Hand für die Vorschau.
+  Neun Karten überlappend: acht Streifen (62 % der Karte, Gewicht 62) und die
+  ganze letzte Karte (Gewicht 100) – so passt der Fächer in jede Breite.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_hintergrund"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/titel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif"
+            android:maxLines="1"
+            android:text="@string/widget_titel"
+            android:textColor="@color/text"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/neu"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/kreis"
+            android:contentDescription="@string/neue_karten"
+            android:padding="6dp"
+            android:src="@drawable/ic_neu" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/karten"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/k0"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="62"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/karte"
+                android:scaleType="fitXY"
+                android:src="@drawable/streifen_07" />
+
+            <ImageView
+                android:id="@+id/k1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="62"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/karte"
+                android:scaleType="fitXY"
+                android:src="@drawable/streifen_17" />
+
+            <ImageView
+                android:id="@+id/k2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="62"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/karte"
+                android:scaleType="fitXY"
+                android:src="@drawable/streifen_14" />
+
+            <ImageView
+                android:id="@+id/k3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="62"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/karte"
+                android:scaleType="fitXY"
+                android:src="@drawable/streifen_13" />
+
+            <ImageView
+                android:id="@+id/k4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="62"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/karte"
+                android:scaleType="fitXY"
+                android:src="@drawable/streifen_12" />
+
+            <ImageView
+                android:id="@+id/k5"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="62"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/karte"
+                android:scaleType="fitXY"
+                android:src="@drawable/streifen_26" />
+
+            <ImageView
+                android:id="@+id/k6"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="62"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/karte"
+                android:scaleType="fitXY"
+                android:src="@drawable/streifen_19" />
+
+            <ImageView
+                android:id="@+id/k7"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="62"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/karte"
+                android:scaleType="fitXY"
+                android:src="@drawable/streifen_33" />
+
+            <ImageView
+                android:id="@+id/k8"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="100"
+                android:adjustViewBounds="true"
+                android:contentDescription="@string/karte"
+                android:scaleType="fitXY"
+                android:src="@drawable/karte_27" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/w_t0"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/knopf"
+                android:contentDescription="@string/schaufel_trumpf">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/zeichen_schaufel" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/w_t1"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/knopf"
+                android:contentDescription="@string/herz_trumpf">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/zeichen_herz" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/w_t2"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/knopf"
+                android:contentDescription="@string/kreuz_trumpf">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/zeichen_kreuz" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/w_t3"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:background="@drawable/knopf"
+                android:contentDescription="@string/ecke_trumpf">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/zeichen_ecke" />
+            </FrameLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/w_obe"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/knopf"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="@string/obenabe"
+                android:textColor="@color/knopf_text"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/w_une"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:background="@drawable/knopf"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="@string/undenufe"
+                android:textColor="@color/knopf_text"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Schaufel: Pfad aus jass-karten.js (PFADE) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#1f2937"
+        android:pathData="M50 4C60 24 92 38 92 62C92 80 72 88 56 76C58 86 62 92 70 96H30C38 92 42 86 44 76C28 88 8 80 8 62C8 38 40 24 50 4Z" />
+</vector>

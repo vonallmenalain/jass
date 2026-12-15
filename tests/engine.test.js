@@ -276,6 +276,14 @@ test('Hand sortieren: immer nach Farbe, dann hoch nach tief – auch mit Trumpf'
   assert.deepEqual(J.sortiereHand(hand, 'UNE'), erwartet, 'Undenufe ändert nichts');
 });
 
+test('Hand aus einem Link (Quick Trumpf, Android-Widget)', () => {
+  assert.deepEqual(J.handAusText('0.5.12.17.20.26.31.33.35'), [0, 5, 12, 17, 20, 26, 31, 33, 35]);
+  for (const x of [null, '', '0.5.12', '0.5.12.17.20.26.31.33.36', '0.0.12.17.20.26.31.33.35',
+    '0.5.12.17.20.26.31.33.35.1', '0.5.12.17.20.26.31.33.x', '-1.5.12.17.20.26.31.33.35', 42]) {
+    assert.equal(J.handAusText(x), null, String(x));
+  }
+});
+
 test('Gleiche Saat, gleiche Karten', () => {
   const a = J.neuesSpiel({}, { seed: 1234 });
   const b = J.neuesSpiel({}, { seed: 1234 });

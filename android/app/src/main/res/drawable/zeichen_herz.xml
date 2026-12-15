@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Herz: Pfad aus jass-karten.js (PFADE) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#d62839"
+        android:pathData="M50 92C24 72 4 54 6 32C8 14 22 6 34 6C42 6 48 12 50 20C52 12 58 6 66 6C78 6 92 14 94 32C96 54 76 72 50 92Z" />
+</vector>
